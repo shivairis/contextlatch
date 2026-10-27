@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Session revoked · ContextLatch</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body class="revoked-page">
+  <main class="revoked-card">
+    <a class="brand" href="/"><span class="brand-mark">CL</span><span>Context<span class="brand-weight">Latch</span></span></a>
+    <div class="revoked-symbol">×</div>
+    <div class="panel-kicker">SESSION PROTECTION</div>
+    <h1>Session revoked</h1>
+    <p>ContextLatch detected high context drift and terminated this session according to configured security policy.</p>
+    <div class="revoked-score">
+      <span>DRIFT SCORE</span>
+      <strong>{{ '%.2f'|format(result.score) }} <small>/ 1.00</small></strong>
+    </div>
+    <div class="revoked-changes">
+      {% for change in result.changes %}<span>{{ change }}</span>{% endfor %}
+    </div>
+    <a class="button button-primary" href="{{ url_for('login') }}">Return to sign in <span>→</span></a>
+    <div class="revoked-note">Deterministic security decision · Server-side baseline cleared</div>
+  </main>
+</body>
+</html>

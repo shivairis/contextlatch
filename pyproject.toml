@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sessionlock-prototype"
+version = "0.14.0"
+description = "Risk-adaptive session context checks for a Flask application"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["Flask>=2.2,<4"]
+
+[project.optional-dependencies]
+production = ["gunicorn>=22,<24"]
+geoip = [
+    "geoip2>=5.1,<5.2; python_version < '3.10'",
+    "geoip2>=5.3,<6; python_version >= '3.10'",
+]
+test = [
+    "fastapi>=0.100",
+    "httpx>=0.24",
+]
+
+[tool.setuptools.packages.find]
+include = ["sessionlock*"]

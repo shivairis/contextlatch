@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Session revoked{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="eyebrow">HOST APPLICATION RESPONSE</div>
+  <h1 class="revoked">Session revoked</h1>
+  <p>SessionLock returned a high-risk decision and cleared the authenticated Flask session.</p>
+  <div class="row"><span>Drift score</span><strong>{{ '%.2f'|format(result.score) }} / 1.00</strong></div>
+  <div class="row"><span>Observed changes</span><strong>{{ result.changes|join(', ') }}</strong></div>
+  <a class="button" style="margin-top:18px" href="{{ url_for('login') }}">Return to sign in</a>
+</section>
+{% endblock %}

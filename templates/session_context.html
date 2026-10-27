@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% block title %}Session Context{% endblock %}
+{% block breadcrumb %}Session context{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow"><span class="eyebrow-dot"></span> CONTEXTLATCH <span class="heading-separator">/</span> SESSION CONTEXT</div>
+    <h1>Session context breakdown</h1>
+    <p class="page-subtitle">Observed request signals compared directly against the captured baseline.</p>
+  </div>
+  <div class="heading-actions">
+    <span class="live-badge"><i></i> LIVE COMPARISON</span>
+  </div>
+</div>
+
+<div class="panel context-panel">
+  <div class="panel-heading">
+    <div>
+      <div class="panel-kicker">SIGNAL COMPARISON</div>
+      <h2>Baseline vs. current request</h2>
+      <p>Every protected request compares these signals against the baseline captured at sign-in.</p>
+    </div>
+    <span class="panel-icon">▤</span>
+  </div>
+  <div class="comparison-table">
+    <div class="comparison-head">
+      <span>OBSERVED SIGNAL</span>
+      <span>CAPTURED BASELINE</span>
+      <span>CURRENT REQUEST</span>
+    </div>
+    {% for signal in result.signal_details %}
+    <div class="comparison-row">
+      <div class="signal-name">
+        <span class="signal-symbol">⌁</span>
+        <span>
+          <strong>{{ signal.label }}</strong>
+          <small>
+            {% if signal.familiar %}
+              Repeatedly verified variation · still requires fresh TOTP
+            {% elif signal.requires_step_up %}
+              Step-up policy trigger · not added to drift score
+            {% else %}
+              {{ (signal.weight * 100)|round|int }}% drift weight
+            {% endif %}
+          </small>
+        </span>
+      </div>
+      <code class="context-value">{{ signal.baseline }}</code>
+      <div class="current-value">
+        <code class="context-value">{{ signal.current }}</code>
+        <span class="match-tag {% if signal.familiar %}tag-familiar{% elif signal.changed %}tag-change{% else %}tag-match{% endif %}">
+          {% if signal.familiar %}VERIFIED VARIANCE{% elif signal.changed %}CHANGED{% else %}MATCH{% endif %}
+        </span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="context-footnote">
+    <span class="footnote-mark">i</span>
+    After three successful TOTP checks for the same changed signal within 30 days, ContextLatch treats it as familiar for score calculation. A familiar change still requires a fresh TOTP check; it never becomes silent access.
+  </div>
+</div>
+
+<div class="dashboard-columns" style="margin-top:14px">
+  <section class="panel decision-panel">
+    <div class="panel-heading">
+      <div>
+        <div class="panel-kicker">RISK-ADAPTIVE RESPONSE</div>
+        <h2>Decision policy thresholds</h2>
+        <p>Configured thresholds governing access, step-up challenge, and session termination.</p>
+      </div>
+      <span class="panel-icon">⌁</span>
+    </div>
+    <div class="policy-list">
+      <div class="policy-row {{ 'policy-current allow-current' if result.decision == 'ALLOW' }}">
+        <span class="policy-dot dot-allow"></span>
+        <div><strong>Allow</strong><small>Score below {{ '%.2f'|format(result.thresholds.allow_below) }}</small></div>
+        <span class="policy-chevron">{{ 'CURRENT' if result.decision == 'ALLOW' else '›' }}</span>
+      </div>
+      <div class="policy-row {{ 'policy-current step-current' if result.decision == 'STEP_UP' }}">
+        <span class="policy-dot dot-step"></span>
+        <div><strong>Step-up</strong><small>{{ '%.2f'|format(result.thresholds.allow_below) }} to below {{ '%.2f'|format(result.thresholds.step_up_below) }}, or policy trigger</small></div>
+        <span class="policy-chevron">{{ 'CURRENT' if result.decision == 'STEP_UP' else '›' }}</span>
+      </div>
+      <div class="policy-row {{ 'policy-current revoke-current' if result.decision == 'REVOKE' }}">
+        <span class="policy-dot dot-revoke"></span>
+        <div><strong>Revoke</strong><small>Score {{ '%.2f'|format(result.thresholds.step_up_below) }} or higher; session invalidated</small></div>
+        <span class="policy-chevron">{{ 'CURRENT' if result.decision == 'REVOKE' else '›' }}</span>
+      </div>
+    </div>
+    <div class="threshold-scale">
+      <div>
+        <span>0.00</span>
+        <span>{{ '%.2f'|format(result.thresholds.allow_below) }}</span>
+        <span>{{ '%.2f'|format(result.thresholds.step_up_below) }}</span>
+        <span>1.00</span>
+      </div>
+      <div class="threshold-bar" style="background:linear-gradient(90deg,#44ae91 0 {{ result.thresholds.allow_below * 100 }}%,#e0ad50 {{ result.thresholds.allow_below * 100 }}% {{ result.thresholds.step_up_below * 100 }}%,#d46769 {{ result.thresholds.step_up_below * 100 }}%)">
+        <i style="left:{{ result.thresholds.allow_below * 100 }}%"></i>
+        <i style="left:{{ result.thresholds.step_up_below * 100 }}%"></i>
+        <i style="left:100%"></i>
+      </div>
+      <span class="threshold-caption">Current score: <b>{{ '%.2f'|format(result.score) }}</b></span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <div class="panel-kicker">NETWORK INTELLIGENCE</div>
+        <h2>Request network details</h2>
+        <p>IP, country and ASN data resolved for this request.</p>
+      </div>
+      <span class="panel-icon">⌖</span>
+    </div>
+    <div class="configuration-note network-note" style="margin-top:14px">
+      <span class="configuration-dot {{ 'configuration-on' if network_intelligence.status in ['live','cached','stale cache','local'] else 'configuration-off' }}"></span>
+      <span>
+        <strong>Network intelligence · {{ network_intelligence.status|default('unavailable')|title }}.</strong>
+        {% if network_intelligence.country not in [None,'Unavailable','Unknown'] or network_intelligence.asn not in [None,'Unavailable','Unknown'] %}
+          {% if network_intelligence.country not in [None,'Unavailable','Unknown'] %}Country {{ network_intelligence.country_name }} ({{ network_intelligence.country }}){% else %}Country unavailable{% endif %} · {% if network_intelligence.asn not in [None,'Unavailable','Unknown'] %}ASN {{ network_intelligence.asn }} · {{ network_intelligence.organization }}{% else %}ASN unavailable{% endif %}.
+        {% else %}
+          This request has no resolved public network record.
+        {% endif %}
+      </span>
+    </div>
+  </section>
+</div>
+{% endblock %}
+

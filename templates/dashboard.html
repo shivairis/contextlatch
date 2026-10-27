@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{% block title %}Session Console{% endblock %}
+{% block breadcrumb %}Overview{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow"><span class="eyebrow-dot"></span> CONTEXTLATCH CONSOLE <span class="heading-separator">/</span> ACTIVE SESSION</div>
+    <h1>Session security overview</h1>
+    <p class="page-subtitle">Real-time risk evaluation comparing live request context against the verified baseline.</p>
+  </div>
+  <div class="heading-actions">
+    <span class="live-badge"><i></i> SESSION ACTIVE</span>
+    <form method="post" action="{{ url_for('request_reauthentication') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-primary" type="submit">Verify identity</button>
+    </form>
+    <a class="button button-secondary" href="{{ url_for('export_events') }}" aria-label="Export events; fresh authenticator verification may be required">Export events <span>↓</span></a>
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-secondary" type="submit">End session <span>↗</span></button>
+    </form>
+  </div>
+</div>
+
+{% if simulated_context %}
+<div class="simulation-banner">
+  <div class="simulation-info">
+    <span class="simulation-tag">SIMULATION ACTIVE</span>
+    <strong>Interactive Examiner Override Applied</strong>
+    <span>Context signals currently simulated: <code>{{ simulated_context }}</code></span>
+  </div>
+  <form method="post" action="{{ url_for('api_simulate_reset') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="button button-secondary sim-reset-btn" type="submit">Revert to live request</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="demo-notice">
+  <span class="notice-icon">i</span>
+  <div>
+    <strong>Decision status: {{ result.decision|title }}</strong>
+    <span>
+      {% if result.changes %}
+        This request differs from the captured baseline: {{ result.changes|join(', ') }}. The deterministic policy dictates the displayed response.
+      {% else %}
+        Live local request context matches its captured baseline. Allow decision enforced; no adaptive challenge is triggered for normal requests.
+      {% endif %}
+      Use <b>Examiner lab</b> in the sidebar to test adaptive step-up and revocation flows.
+    </span>
+  </div>
+</div>
+
+<div class="configuration-note network-note">
+  <span class="configuration-dot {{ 'configuration-on' if network_intelligence.status in ['live', 'cached', 'stale cache', 'local'] else 'configuration-off' }}"></span>
+  <span>
+    <strong>Network intelligence · {{ network_intelligence.status|default('unavailable')|title }}.</strong>
+    {% if network_intelligence.country not in [None, 'Unavailable', 'Unknown'] or network_intelligence.asn not in [None, 'Unavailable', 'Unknown'] %}
+      {% if network_intelligence.country not in [None, 'Unavailable', 'Unknown'] %}Country {{ network_intelligence.country_name }} ({{ network_intelligence.country }}){% else %}Country unavailable{% endif %} · {% if network_intelligence.asn not in [None, 'Unavailable', 'Unknown'] %}ASN {{ network_intelligence.asn }} · {{ network_intelligence.organization }}{% else %}ASN unavailable{% endif %}.
+    {% else %}
+      This request has no resolved public network record; displaying unavailable values without fabrication.
+    {% endif %}
+    Country source: {{ network_intelligence.country_source|default(network_intelligence.source|default('Unavailable')) }}; ASN source: {{ network_intelligence.asn_source|default(network_intelligence.source|default('Unavailable')) }}.
+    {% if network_intelligence.host_egress|default(false) %}
+      (Local loopback request: values describe host egress network).
+    {% endif %}
+  </span>
+</div>
+<div class="configuration-note transport-note">
+  <span class="configuration-dot {{ 'configuration-on' if transport.startswith('HTTPS') else 'configuration-off' }}"></span>
+  <span><strong>Connection transport · {{ transport }}.</strong> Transport channel metadata evaluated against baseline; browser headers are not accepted as TLS evidence.</span>
+</div>
+<div class="configuration-note export-note">
+  <span class="configuration-dot configuration-on"></span>
+  <span><strong>Step-up protected export.</strong> Event export is protected; exporting session audit data requires fresh authenticator verification within the past 5 minutes.</span>
+</div>
+
+<!-- Key metric cards -->
+<section class="metric-grid" aria-label="Current session indicators">
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-label">CURRENT DECISION</span><span class="metric-icon decision-icon">✓</span></div>
+    <div class="metric-value metric-decision">{{ result.decision|title }}</div>
+    <div class="metric-note">Deterministic enforcement</div>
+    <div class="metric-bottom"><span class="mini-status status-{{ result.decision|lower }}"></span><span>{{ result.reason }}</span></div>
+  </article>
+
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-label">RISK LEVEL</span><span class="metric-icon risk-icon">⌁</span></div>
+    <div class="metric-value">{{ result.risk|title }}</div>
+    <div class="metric-note">Policy tier classification</div>
+    <div class="metric-bottom">
+      <span class="risk-track"><i class="risk-fill risk-{{ result.risk|lower }}" style="width: {{ (result.score * 100)|round|int }}%"></i></span>
+      <span>{{ (result.score * 100)|round|int }} / 100</span>
+    </div>
+  </article>
+
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-label">CONTEXT DRIFT SCORE</span><span class="metric-icon drift-icon">⌁</span></div>
+    <div class="metric-value">{{ '%.2f'|format(result.score) }}<small> / 1.00</small></div>
+    <div class="metric-note">{% if result.familiar_signals %}Personalized after verified variation{% else %}Weighted signal difference{% endif %}</div>
+    <div class="metric-bottom"><span class="metric-info-dot">i</span><span>{{ result.signal_count }} signals · observed {{ '%.2f'|format(result.observed_score) }}</span></div>
+  </article>
+
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-label">EXPERIMENTAL ML SCORE</span><span class="metric-icon ml-icon">⌖</span></div>
+    <div class="metric-value">
+      {% if result.ml_anomaly_score is not none %}
+        {{ '%.2f'|format(result.ml_anomaly_score) }}<small> / 1.00</small>
+      {% else %}
+        <small style="font-size:14px;color:#8a99a8">Shadow mode</small>
+      {% endif %}
+    </div>
+    <div class="metric-note">Advisory shadow anomaly model</div>
+    <div class="metric-bottom"><span class="ml-badge-tag">{{ result.ml_status|replace('_', ' ')|title }}</span><span>Non-blocking advisory</span></div>
+  </article>
+
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-label">SIGNALS MATCHING</span><span class="metric-icon signal-icon">⌗</span></div>
+    <div class="metric-value">{{ result.signal_matches }}<small> / {{ result.signal_count }}</small></div>
+    <div class="metric-note">Signals aligned with baseline</div>
+    <div class="metric-bottom">
+      <span class="signal-pair">{% for signal in result.signal_details %}<i class="{{ 'changed' if signal.changed else 'match' }}" title="{{ signal.label }}: {{ 'changed' if signal.changed else 'match' }}"></i>{% endfor %}</span>
+      <span>Observed context signals</span>
+    </div>
+  </article>
+</section>
+
+<!-- Quick-navigation cards to sub-pages -->
+<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:14px;">
+  <a href="{{ url_for('session_context') }}" style="display:flex; flex-direction:column; gap:6px; padding:16px 18px; background:#ffffff; border:1px solid #e8edf1; border-radius:10px; box-shadow:0 2px 8px rgba(20,43,64,.06); text-decoration:none; transition:box-shadow .18s;">
+    <span style="font-size:20px; color:#208e7b;">▤</span>
+    <strong style="color:#2b3b50; font-size:12px;">Session context</strong>
+    <small style="color:#8793a1; font-size:10px; line-height:1.4;">Signal comparison &amp; policy thresholds</small>
+  </a>
+  <a href="{{ url_for('examiner_lab') }}" style="display:flex; flex-direction:column; gap:6px; padding:16px 18px; background:#ffffff; border:1px solid #e8edf1; border-radius:10px; box-shadow:0 2px 8px rgba(20,43,64,.06); text-decoration:none; transition:box-shadow .18s;">
+    <span style="font-size:20px; color:#b98528;">⚡</span>
+    <strong style="color:#2b3b50; font-size:12px;">Examiner lab</strong>
+    <small style="color:#8793a1; font-size:10px; line-height:1.4;">Test allow, step-up &amp; revoke flows</small>
+  </a>
+  <a href="{{ url_for('ml_research') }}" style="display:flex; flex-direction:column; gap:6px; padding:16px 18px; background:#ffffff; border:1px solid #e8edf1; border-radius:10px; box-shadow:0 2px 8px rgba(20,43,64,.06); text-decoration:none; transition:box-shadow .18s;">
+    <span style="font-size:20px; color:#7484ae;">⌁</span>
+    <strong style="color:#2b3b50; font-size:12px;">Research &amp; ML</strong>
+    <small style="color:#8793a1; font-size:10px; line-height:1.4;">Telemetry dataset &amp; shadow anomaly model</small>
+  </a>
+  <a href="{{ url_for('event_timeline') }}" style="display:flex; flex-direction:column; gap:6px; padding:16px 18px; background:#ffffff; border:1px solid #e8edf1; border-radius:10px; box-shadow:0 2px 8px rgba(20,43,64,.06); text-decoration:none; transition:box-shadow .18s;">
+    <span style="font-size:20px; color:#8577b0;">◷</span>
+    <strong style="color:#2b3b50; font-size:12px;">Event timeline</strong>
+    <small style="color:#8793a1; font-size:10px; line-height:1.4;">{{ events|length }} session events · export CSV</small>
+  </a>
+</div>
+
+<div class="prototype-foot">
+  <span class="prototype-foot-icon">i</span>
+  <span>
+    <strong>ContextLatch Prototype Notice:</strong>
+    Evaluates real HTTP request context and logs security decisions in local SQLite. MFA step-up uses TOTP. IP country and ASN are network-level estimates, not physical-location proof. Public IP lookups use IPWho.is with local SQLite caching; see its <a href="https://ipwhois.io/privacy" target="_blank" rel="noopener noreferrer" style="color:#208e7b;">privacy policy</a>. Local MaxMind databases can be configured for offline IP lookup.
+  </span>
+</div>
+{% endblock %}
