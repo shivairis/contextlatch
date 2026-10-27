@@ -1,10 +1,26 @@
 # SessionLock application-layer prototype
 
-Capstone scope, research question, architecture, evaluation cases, and limitations: [CAPSTONE_PLAN.md](CAPSTONE_PLAN.md).
-For a concise live demo sequence and examiner Q&A, see [PRESENTATION_GUIDE.md](PRESENTATION_GUIDE.md).
-Recorded local functional and request-time results: [EVALUATION.md](EVALUATION.md).
-
 SessionLock is an application-layer session-security component for Flask apps. Its single presentation app is both the protected host application and the decision dashboard: after sign-in, it captures request context, checks every protected request, and shows the resulting allow, step-up, or revoke decision. The reusable Python extension is the backend; the dashboard displays the decisions made by that backend. `examples/integration_demo/` is an optional developer reference, not another part of the presentation app.
+
+Docs: [CAPSTONE_PLAN.md](CAPSTONE_PLAN.md) (scope, research question, threat model) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (request lifecycle, decision rules, storage schema) · [PRESENTATION_GUIDE.md](PRESENTATION_GUIDE.md) (live demo, examiner Q&A) · [EVALUATION.md](EVALUATION.md) (recorded local results).
+
+## Developer workflow
+
+A `Makefile` wraps the common tasks (requires an existing `./venv`):
+
+```bash
+make help       # list targets
+make test       # 41 unit/integration tests (~1.5 s)
+make replay     # controlled stolen-cookie replay lab
+make attack     # controlled attack lab (9 policy scenarios, fresh DB per run)
+make eval       # local request-time measurement (500 pairs)
+make package    # build wheel and verify all subpackages are included
+make run        # start the demo app at http://127.0.0.1:5000
+```
+
+`.github/workflows/ci.yml` runs the test suite on Python 3.9 / 3.11 / 3.13,
+both controlled labs, a timing run, and a wheel build + clean-install import
+check on every push and pull request.
 
 The extension defaults to comparing the remote IP address and browser `User-Agent`, with weights of 0.60 and 0.40, and prototype thresholds: allow below 0.30, step-up below 0.70, otherwise revoke. A host app can provide additional signals through a `context_provider`, with configurable weights and display labels. A host can also mark a signal as `step_up_on_change`; such a signal requires verification without adding a second drift-score contribution. Host apps supply their own step-up and revoke response handlers.
 

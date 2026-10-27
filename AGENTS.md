@@ -18,6 +18,7 @@ Opens at `http://127.0.0.1:5000`. Default credentials: `admin` / `admin123` (unl
 |------|---------|
 | Run unit tests | `venv/bin/python -m unittest discover -s tests -v` |
 | Run replay lab (stolen-cookie demo) | `venv/bin/python scripts/replay_lab.py` |
+| Run attack lab (9 policy scenarios) | `venv/bin/python scripts/attack_lab.py` |
 | Measure request overhead | `venv/bin/python scripts/evaluate.py --requests 500` |
 | ML pipeline status | `venv/bin/python scripts/ml_pipeline.py --status` |
 | Train ML model | `venv/bin/python scripts/ml_pipeline.py --train` |
@@ -53,10 +54,10 @@ Production mode refuses to start on Flask's dev server; use `gunicorn app:app` a
 
 ## Testing
 
-- Run all: `venv/bin/python -m unittest discover -s tests -v` (15 tests)
-- Test modules: `test_sessionlock_policy.py`, `test_demo_app_flow.py`, `test_storage_telemetry.py`, `test_ml_pipeline.py`, `test_context_simulation.py`
+- Run all: `venv/bin/python -m unittest discover -s tests -v` (41 tests, ~1.5 s)
+- Test modules: `test_sessionlock_policy.py`, `test_evidence_engine.py`, `test_demo_app_flow.py`, `test_fastapi_adapter.py`, `test_audit_storage.py`, `test_storage_telemetry.py`, `test_ml_pipeline.py`, `test_context_simulation.py`
 - Tests use `InMemorySessionStore` or temporary `SQLiteSessionStore`; deterministic, no external calls.
-- `scripts/replay_lab.py` and `scripts/evaluate.py` also create temp databases.
+- `scripts/replay_lab.py`, `scripts/attack_lab.py`, and `scripts/evaluate.py` each create temp databases; the attack lab requires a fresh database per run (accumulated verified-variation profiles would otherwise change scenario outcomes).
 
 ## ML / Research pipeline
 
