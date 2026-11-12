@@ -113,7 +113,10 @@ function App() {
   const [csrf, setCsrf] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('admin');
-  const [tenantId, setTenantId] = useState('demo');
+  const [tenantId, setTenantId] = useState(() => {
+    try { return localStorage.getItem('contextlatch-tenant-id') || 'demo'; }
+    catch { return 'demo'; }
+  });
   const [totpSecret, setTotpSecret] = useState('');
   const [code, setCode] = useState('');
   const [challenge, setChallenge] = useState(false);
@@ -145,6 +148,11 @@ function App() {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem('contextlatch-theme', theme); } catch { /* Theme still works for this tab. */ }
   }, [theme]);
+
+  useEffect(() => {
+    try { localStorage.setItem('contextlatch-tenant-id', tenantId); }
+    catch { /* Organization ID remains editable in this tab. */ }
+  }, [tenantId]);
 
   useEffect(() => {
     let active = true;

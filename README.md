@@ -83,7 +83,7 @@ you to supply after registering the portal from the main console:
 1. Deploy both services and open
    `https://contextlatch-education-portal.onrender.com/api/health`.
 2. Sign in to `https://contextlatch.onrender.com`, open **Organization**, add a
-   business unit if needed, and register **Northstar Learning Portal** with
+   business unit if needed, and register **Meridian Campus Portal** with
    base URL `https://contextlatch-education-portal.onrender.com`.
 3. Copy the one-time app ID and key into the education service's private
    `CONTEXTLATCH_APP_ID` and `CONTEXTLATCH_APP_KEY` settings, then redeploy that
@@ -361,13 +361,15 @@ public-key data, not face images, fingerprints, or biometric templates. A
 deployed host must use HTTPS, a stable production origin, and a reviewed
 credential lifecycle (including recovery and account/device removal).
 
-### Separate education portal
+### Meridian Campus Portal
 
-The standalone university-style portal is a separate FastAPI host app at
-`examples/education_portal.py`, with its own UI, SQLite records, student
-authentication, TOTP verification, question papers, and saved practice
-attempts. It is not served inside the ContextLatch console. To run both apps
-locally, use two terminals. In Terminal 1, start the console:
+The Meridian Campus Portal is a separate FastAPI host app at
+`examples/education_portal.py`, with its own responsive interface, SQLite
+records, password and TOTP authentication, role-specific workspaces, campus
+service requests, staff invitations, announcements, academic schedules,
+question papers, and saved practice attempts. It is not served inside the
+ContextLatch console. To run both apps locally, use two terminals. In
+Terminal 1, start the console on port 8000:
 
 ```bash
 cd ~/sessionlock-demo
@@ -386,9 +388,23 @@ CONTEXTLATCH_APP_KEY=<registered-app-key> \
 ./venv/bin/python -m uvicorn examples.education_portal:app --host 127.0.0.1 --port 8001
 ```
 
-Open [http://localhost:8001](http://localhost:8001) for the portal. Its local
-demo sign-in and authenticator setup are displayed on the page. Keep the app
-key on the portal server only. For a separate Render service, use
+Open [http://localhost:8001](http://localhost:8001) for the portal (use port
+8011 if 8001 is occupied). A new student can register and activate their
+account using an authenticator app. Faculty, professional staff, and
+Chancellor accounts cannot be self-selected: an Administrator or Chancellor
+issues a single-use invitation that expires after 72 hours; the invitee sets
+their own password and enrolls their own authenticator. Each role receives
+different navigation and server-enforced permissions. Administrators manage
+invites and account access; service staff process student requests; faculty
+publish course notices; the Chancellor sees aggregate campus summaries.
+
+To enable the administrator workspace, configure the three private Render
+environment values `CONTEXTLATCH_EDU_ADMIN_USERNAME`,
+`CONTEXTLATCH_EDU_ADMIN_PASSWORD` (at least 12 characters), and
+`CONTEXTLATCH_EDU_ADMIN_TOTP_SECRET` (Base32; enroll it in an authenticator).
+The administrator is provisioned at service startup; the public signup flow
+cannot create privileged accounts. Keep the app key on the portal server only.
+For a separate Render service, use
 the same Python dependencies and start command
 `uvicorn examples.education_portal:app --host 0.0.0.0 --port $PORT`; set
 `CONTEXTLATCH_CONTROL_URL`, `CONTEXTLATCH_APP_ID`, and
@@ -398,7 +414,9 @@ the same Python dependencies and start command
 secrets. Mount a persistent Render disk and set `CONTEXTLATCH_EDU_DATABASE`
 to a file path under its mount: without persistent storage, student
 authenticator replay state and practice results are lost on restart or deploy.
-The portal service must use HTTPS in deployment.
+The portal service must use HTTPS in deployment. Courses, marks, schedules,
+resources, and notices are original illustrative data and are not connected
+to a real university student information system.
 
 The portal's ContextLatch badge refreshes periodically. Use **ContextLatch
 setup** in the top bar to open the main Organization console. The connection
@@ -412,6 +430,9 @@ Create or update the Render Blueprint from this repository, deploy the
 `contextlatch-education-portal` service, and wait for `/api/health` to return
 `{"status":"ok"}` before registering its public URL in the hosted Organization
 console. Render requires a paid service plan for the portal's persistent disk.
+If local port 8001 is already occupied by the main console, run the education
+portal on port 8011 instead, register `http://localhost:8011`, and open that
+address in your browser.
 
 The event payload stores only an event ID, host/action labels, decision, drift
 score, and changed-signal names. It does not transmit the host session ID,

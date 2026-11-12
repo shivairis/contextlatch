@@ -2379,7 +2379,10 @@ def password_login(body: Credentials, request: Request, response: Response):
             raise AuthenticationError("Invalid credentials")
     except AuthenticationError:
         _record_failure(key)
-        raise HTTPException(status_code=401, detail="Username or password is incorrect.")
+        raise HTTPException(
+            status_code=401,
+            detail="Organization ID, username, or password is incorrect.",
+        )
     except RateLimitError:
         raise HTTPException(status_code=429, detail="Too many failed attempts. Try again later.")
     _clear_failure(key)

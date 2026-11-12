@@ -553,6 +553,22 @@ class FastApiIntegrationTests(unittest.TestCase):
             opener.open(request, timeout=5)
         self.assertEqual(response.exception.code, 429)
 
+    def test_password_error_includes_organization_id_without_revealing_valid_fields(self):
+        status, _, body = self.request(
+            "/api/auth/password",
+            method="POST",
+            payload={
+                "username": USERNAME,
+                "password": PASSWORD,
+                "tenant_id": "organization-that-does-not-exist",
+            },
+        )
+        self.assertEqual(status, 401)
+        self.assertEqual(
+            json.loads(body)["detail"],
+            "Organization ID, username, or password is incorrect.",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
