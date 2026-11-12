@@ -2915,11 +2915,11 @@ def organization_portfolio(request: Request):
     organization = identity_service.get_organization_by_id(org_id)
     with _connect() as db:
         units = db.execute(
-            "SELECT unit_id,name,parent_unit_id,created_at FROM cl_org_units WHERE tenant_id=? ORDER BY name COLLATE NOCASE",
+            "SELECT unit_id,name,parent_unit_id,created_at FROM cl_org_units WHERE tenant_id=? ORDER BY lower(name)",
             (tenant_id,),
         ).fetchall()
         apps = db.execute(
-            "SELECT app_id,unit_id,name,base_url,control_mode,control_version,created_at,last_seen,last_decision,last_acknowledged_version,last_acknowledged_at,last_control_error FROM cl_org_apps WHERE tenant_id=? ORDER BY name COLLATE NOCASE",
+            "SELECT app_id,unit_id,name,base_url,control_mode,control_version,created_at,last_seen,last_decision,last_acknowledged_version,last_acknowledged_at,last_control_error FROM cl_org_apps WHERE tenant_id=? ORDER BY lower(name)",
             (tenant_id,),
         ).fetchall()
         events = db.execute(

@@ -22,6 +22,8 @@ class PostgresStorageAdapterTests(unittest.TestCase):
                          "SELECT * FROM cl_events LIMIT ALL OFFSET 20")
         self.assertEqual(postgres_sql("SELECT strftime('%Y-%m-%d',created_at,'unixepoch') AS day FROM cl_events"),
                          "SELECT to_char(to_timestamp(created_at), 'YYYY-MM-DD') AS day FROM cl_events")
+        query = "SELECT name FROM cl_org_apps ORDER BY lower(name)"
+        self.assertEqual(postgres_sql(query), query)
         self.assertEqual(postgres_sql("PRAGMA table_info(cl_sessions)"),
                          "SELECT column_name AS name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='cl_sessions'")
 
