@@ -3279,7 +3279,8 @@ def current_evidence(request: Request, row=Depends(_require_session)):
         "reason_codes": result["reason_codes"],
         "evidence": result["evidence"],
         "signals": result["signals"],
-        "source_note": "Live request evidence and the saved login baseline from this local SQLite instance. IP values are reduced to network prefixes; raw User-Agent and sensor payloads are not included in evidence records.",
+        "source_note": "Live request evidence and the saved login baseline from this service. IP values are reduced to network prefixes; raw User-Agent and sensor payloads are not included in evidence records.",
+        "storage_engine": DATABASE_ENGINE.upper(),
     }
 
 
@@ -3316,7 +3317,12 @@ def list_sessions(request: Request, row=Depends(_require_evaluated_session)):
             "context": {key: baseline.get(key) for key in ("ip", "browser", "operating_system", "transport")},
             "evidence": json.loads(item["baseline_evidence"] or "[]"),
         })
-    return {"sessions": sessions, "active_count": sum(s["status"] == "active" for s in sessions), "total_count": len(sessions)}
+    return {
+        "sessions": sessions,
+        "active_count": sum(s["status"] == "active" for s in sessions),
+        "total_count": len(sessions),
+        "storage_engine": DATABASE_ENGINE.upper(),
+    }
 
 
 @app.post("/api/sessions/{session_ref}/revoke")
@@ -3372,6 +3378,7 @@ def list_events(
         "limit": limit,
         "offset": offset,
         "integrity": _audit_chain_status(),
+        "storage_engine": DATABASE_ENGINE.upper(),
     }
 
 
@@ -3407,6 +3414,7 @@ def analytics(row=Depends(_require_evaluated_session), days: int = Query(default
         ).fetchone()
     return {
         "period_days": days,
+        "storage_engine": DATABASE_ENGINE.upper(),
         "summary": {
             "events": int(summary["events"] or 0), "allows": int(summary["allows"] or 0),
             "step_ups": int(summary["step_ups"] or 0), "revokes": int(summary["revokes"] or 0),
@@ -3415,7 +3423,7 @@ def analytics(row=Depends(_require_evaluated_session), days: int = Query(default
             "sessions": int(sessions["total"] or 0), "active_sessions": int(sessions["active"] or 0),
         },
         "daily": [dict(item) for item in daily],
-        "source": "SQLite audit events recorded by this application; no sample metrics are added",
+        "source": f"{DATABASE_ENGINE.upper()} audit events recorded by this service; no sample metrics are added",
     }
 
 

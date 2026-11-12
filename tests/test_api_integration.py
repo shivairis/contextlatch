@@ -291,6 +291,7 @@ class FastApiIntegrationTests(unittest.TestCase):
         self.assertGreaterEqual(verified_observations, 2)
 
         for endpoint in (
+            "/api/evidence",
             "/api/sessions",
             "/api/events",
             "/api/analytics",
@@ -302,7 +303,15 @@ class FastApiIntegrationTests(unittest.TestCase):
             "/api/operations/readiness",
         ):
             with self.subTest(endpoint=endpoint):
-                self.assertEqual(self.request(endpoint)[0], 200)
+                response = self.request(endpoint)
+                self.assertEqual(response[0], 200)
+                if endpoint in {
+                    "/api/evidence",
+                    "/api/sessions",
+                    "/api/events",
+                    "/api/analytics",
+                }:
+                    self.assertEqual(json.loads(response[2])["storage_engine"], "SQLITE")
 
         # Organization portfolio vertical slice: create a business unit and
         # protected website, poll a site control using its one-time key, ack it,

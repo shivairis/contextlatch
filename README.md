@@ -367,17 +367,28 @@ The standalone university-style portal is a separate FastAPI host app at
 `examples/education_portal.py`, with its own UI, SQLite records, student
 authentication, TOTP verification, question papers, and saved practice
 attempts. It is not served inside the ContextLatch console. To run both apps
-locally, start the console on port 8000, register the portal as a protected
-website in Organization using `http://localhost:8001`, then start the portal:
+locally, use two terminals. In Terminal 1, start the console:
 
 ```bash
+cd ~/sessionlock-demo
+./venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+Open [http://localhost:8000](http://localhost:8000), sign in, and go to
+**Organization**. Register the portal at `http://localhost:8001` and copy the
+one-time app ID and key. In Terminal 2, start the portal:
+
+```bash
+cd ~/sessionlock-demo
 CONTEXTLATCH_CONTROL_URL=http://localhost:8000 \
 CONTEXTLATCH_APP_ID=<registered-app-id> \
 CONTEXTLATCH_APP_KEY=<registered-app-key> \
 ./venv/bin/python -m uvicorn examples.education_portal:app --host 127.0.0.1 --port 8001
 ```
 
-Keep the app key on the portal server only. For a separate Render service, use
+Open [http://localhost:8001](http://localhost:8001) for the portal. Its local
+demo sign-in and authenticator setup are displayed on the page. Keep the app
+key on the portal server only. For a separate Render service, use
 the same Python dependencies and start command
 `uvicorn examples.education_portal:app --host 0.0.0.0 --port $PORT`; set
 `CONTEXTLATCH_CONTROL_URL`, `CONTEXTLATCH_APP_ID`, and
@@ -393,6 +404,14 @@ The portal's ContextLatch badge refreshes periodically. Use **ContextLatch
 setup** in the top bar to open the main Organization console. The connection
 status and control version are read from the registered app API; they do not
 depend on shared browser cookies or a frontend-exposed app key.
+
+The hosted portal URL is
+`https://contextlatch-education-portal.onrender.com`. If its health endpoint
+returns 404, the portal service has not been created/deployed in Render yet.
+Create or update the Render Blueprint from this repository, deploy the
+`contextlatch-education-portal` service, and wait for `/api/health` to return
+`{"status":"ok"}` before registering its public URL in the hosted Organization
+console. Render requires a paid service plan for the portal's persistent disk.
 
 The event payload stores only an event ID, host/action labels, decision, drift
 score, and changed-signal names. It does not transmit the host session ID,
