@@ -1053,12 +1053,13 @@ async def security_headers(request: Request, call_next):
     csp_nonce = secrets.token_urlsafe(18)
     request.state.csp_nonce = csp_nonce
     # Keep the local product on one browser origin. WebAuthn credentials are
-    # scoped to an RP ID, so localhost and 127.0.0.1 cannot share the same
-    # passkey. Route the common IP alias to the canonical local hostname.
-    if (not IS_PRODUCTION and request.url.hostname == "127.0.0.1"
-            and request.url.port == 8000):
+    # scoped to a single RP ID, so local loopback aliases cannot share the same
+    # passkey. Route a loopback IP address to the canonical local hostname.
+    if (not IS_PRODUCTION and request.url.hostname in {"127.0.0.1", "::1"}
+            and "/api/" not in request.url.path):
+        port = request.url.port or (443 if request.url.scheme == "https" else 80)
         response = RedirectResponse(
-            url=str(request.url.replace(netloc="localhost:8000")),
+            url=str(request.url.replace(netloc=f"localhost:{port}")),
             status_code=307,
         )
     else:
@@ -2443,15 +2444,29 @@ def verify_login(body: CodeBody, request: Request, response: Response, x_csrf_to
 
 
 def _webauthn_origin(request):
-    hostname = request.url.hostname
-    if not hostname or (not IS_PRODUCTION and hostname != "localhost"):
+    hostname = request.url.hostname or ""
+    if not hostname:
         raise HTTPException(
             status_code=400,
-            detail="Use http://localhost:8000 for local passkey sign-in. The passkey is bound to this site name.",
+            detail="Use http://localhost:<port> for local passkey sign-in. The passkey is bound to this site name.",
         )
-    if IS_PRODUCTION and request.url.scheme != "https":
-        raise HTTPException(status_code=400, detail="Passkeys require HTTPS in a deployed environment.")
-    return hostname, "{}://{}".format(request.url.scheme, request.url.netloc)
+    if not IS_PRODUCTION:
+        if hostname not in {"localhost", "127.0.0.1", "::1", "testclient"}:
+            raise HTTPException(
+                status_code=400,
+                detail="Use http://localhost:<port> for local passkey sign-in. The passkey is bound to this site name.",
+            )
+        if hostname in {"127.0.0.1", "::1"}:
+            raise HTTPException(
+                status_code=400,
+                detail="Use http://localhost:<port> for local passkey sign-in. The passkey is bound to this site name.",
+            )
+        rp_id = "localhost"
+    else:
+        if request.url.scheme != "https":
+            raise HTTPException(status_code=400, detail="Passkeys require HTTPS in a deployed environment.")
+        rp_id = hostname
+    return rp_id, "{}://{}".format(request.url.scheme, request.url.netloc)
 
 
 @app.post("/api/auth/passkey/options")

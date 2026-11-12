@@ -197,9 +197,9 @@ function App() {
     void loadDashboard(); 
     void api<DemoInfo>('/api/demo-info').then(info => { setDemo(info); setUsername(current => current === 'admin' ? info.username : current); }).catch(() => undefined); 
     
-    // Initialize ContextLatch sensor
-    if (typeof window !== 'undefined' && (window as any).ContextLatchSensor) {
-      // Register sensor with console to get session key
+    // Initialize ContextLatch sensor only when the browser has the console helper and a live session exists.
+    const sensor = (typeof window !== 'undefined') ? (window as any).ContextLatchSensor : undefined;
+    if (sensor && typeof sensor.init === 'function' && (stage === 'dashboard' || stage === 'handoff-error')) {
       fetch('/api/sensor/register', {
         method: 'POST',
         credentials: 'same-origin',
@@ -209,13 +209,12 @@ function App() {
       .then(r => r.json())
       .then(data => {
         if (data.session_key) {
-          (window as any).ContextLatchSensor.init({ sessionKey: data.session_key });
-          console.log('ContextLatch sensor initialized for console');
+          sensor.init({ sessionKey: data.session_key });
         }
       })
-      .catch(e => console.warn('Could not initialize ContextLatch sensor:', e));
+      .catch(() => undefined);
     }
-  }, [loadDashboard]);
+  }, [loadDashboard, stage]);
 
   useEffect(() => {
     const onPopState = () => { setActivePage(pageFromPath()); setPageData(null); setPageError(''); setPageNotice(''); };
@@ -233,13 +232,20 @@ function App() {
     if (stage !== 'dashboard' || activePage === 'overview') return;
     let cancelled = false;
     setPageError('');
-    void api(PAGE_META[activePage].endpoint).then(data => { if (!cancelled) setPageData(data); }).catch(err => {
-      if (cancelled) return;
-      const message = err instanceof Error ? err.message : 'Could not load this page.';
-      setPageData(null); setPageError(message);
-      if (err instanceof ApiError && err.code === 'STEP_UP_REQUIRED') setChallenge(true);
-      else if (err instanceof ApiError && (err.status === 401 || err.code === 'SESSION_REVOKED')) setStage('password');
-    });
+    void api(PAGE_META[activePage].endpoint)
+      .then(data => { if (!cancelled) setPageData(data); })
+      .catch(err => {
+        if (cancelled) return;
+        const message = err instanceof Error ? err.message : 'Could not load this page.';
+        setPageData(null);
+        if (err instanceof ApiError && (err.status === 401 || err.code === 'SESSION_REVOKED' || err.code === 'SIGN_IN_REQUIRED')) {
+          setPageError('');
+          setStage('password');
+          return;
+        }
+        setPageError(message);
+        if (err instanceof ApiError && err.code === 'STEP_UP_REQUIRED') setChallenge(true);
+      });
     return () => { cancelled = true; };
   }, [stage, activePage, pageRevision]);
 
