@@ -2838,11 +2838,18 @@ def organization_portfolio(request: Request):
             "SELECT e.event_id,e.app_id,e.received_at,e.route,e.decision,e.changed_signals,p.score AS drift_score,p.ml_score,p.ml_model,p.ml_status FROM cl_org_app_events e LEFT JOIN cl_partner_events p ON p.event_id=e.event_id WHERE e.tenant_id=? ORDER BY e.received_at DESC LIMIT 100",
             (tenant_id,),
         ).fetchall()
+        latest_partners = {}
+        for item in apps:
+            if item["app_id"] == "context-lab":
+                latest_partners[item["app_id"]] = db.execute(
+                    "SELECT score,ml_score,ml_model,ml_status FROM cl_partner_events WHERE app_id=? ORDER BY received_at DESC LIMIT 1",
+                    (item["app_id"],),
+                ).fetchone()
     now = time.time()
     app_rows = []
     for item in apps:
         last_seen = float(item["last_seen"]) if item["last_seen"] is not None else None
-        latest_partner = db.execute("SELECT score,ml_score,ml_model,ml_status FROM cl_partner_events WHERE app_id=? ORDER BY received_at DESC LIMIT 1", (item["app_id"],)).fetchone() if item["app_id"] == "context-lab" else None
+        latest_partner = latest_partners.get(item["app_id"])
         app_rows.append({
             "app_id": item["app_id"], "unit_id": item["unit_id"], "name": item["name"],
             "base_url": item["base_url"], "control_mode": item["control_mode"],
