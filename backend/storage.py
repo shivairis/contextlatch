@@ -94,6 +94,11 @@ class PostgresCursor:
     def fetchall(self):
         return self._cursor.fetchall()
 
+    def __iter__(self):
+        # sqlite3 cursors are iterable; callers use this when inspecting
+        # schema metadata, so preserve that DB-API behavior for PostgreSQL.
+        return iter(self._cursor)
+
 
 class PostgresConnection:
     def __init__(self, connection):
