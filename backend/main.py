@@ -41,20 +41,59 @@ from pydantic import BaseModel, Field, ValidationError
 from starlette.background import BackgroundTask
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from webauthn import (
-    generate_authentication_options,
-    generate_registration_options,
-    verify_authentication_response,
-    verify_registration_response,
-)
-from webauthn.helpers import base64url_to_bytes, bytes_to_base64url, options_to_json
-from webauthn.helpers.structs import (
-    AuthenticatorAttachment,
-    AuthenticatorSelectionCriteria,
-    PublicKeyCredentialDescriptor,
-    ResidentKeyRequirement,
-    UserVerificationRequirement,
-)
+
+try:
+    from webauthn import (
+        generate_authentication_options,
+        generate_registration_options,
+        verify_authentication_response,
+        verify_registration_response,
+    )
+    from webauthn.helpers import base64url_to_bytes, bytes_to_base64url, options_to_json
+    from webauthn.helpers.structs import (
+        AuthenticatorAttachment,
+        AuthenticatorSelectionCriteria,
+        PublicKeyCredentialDescriptor,
+        ResidentKeyRequirement,
+        UserVerificationRequirement,
+    )
+except ModuleNotFoundError:
+    def _raise_webauthn_missing(*_args, **_kwargs):
+        raise RuntimeError(
+            "WebAuthn support requires the 'webauthn' package. "
+            "Install it with 'pip install webauthn' or 'pip install .[app]'."
+        )
+
+    generate_authentication_options = _raise_webauthn_missing
+    generate_registration_options = _raise_webauthn_missing
+    verify_authentication_response = _raise_webauthn_missing
+    verify_registration_response = _raise_webauthn_missing
+    base64url_to_bytes = _raise_webauthn_missing
+    bytes_to_base64url = _raise_webauthn_missing
+    options_to_json = _raise_webauthn_missing
+
+    class AuthenticatorAttachment(str):
+        platform = "platform"
+        cross_platform = "cross-platform"
+        none = "none"
+
+    class AuthenticatorSelectionCriteria:
+        def __init__(self, **kwargs):
+            self.__dict__.update(kwargs)
+
+    class PublicKeyCredentialDescriptor:
+        def __init__(self, **kwargs):
+            self.__dict__.update(kwargs)
+
+    class ResidentKeyRequirement(str):
+        required = "required"
+        preferred = "preferred"
+        discouraged = "discouraged"
+
+    class UserVerificationRequirement(str):
+        required = "required"
+        preferred = "preferred"
+        discouraged = "discouraged"
 
 from backend.db import _resolve_database_url, get_session, get_session_factory, init_db
 from backend.iam_ueba_live import IAMUEBALiveScorer
