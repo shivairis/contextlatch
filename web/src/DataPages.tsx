@@ -231,35 +231,6 @@ export function DataPage({ page, data, notice, onRefresh, onProbe, onSensitiveAc
       } catch (error) { setOrgError(error instanceof Error ? error.message : 'Could not register website.'); }
       finally { setOrgBusy(false); }
     };
-    const updateAppConnection = async (appId: string, action: 'connect' | 'disconnect') => {
-      const reason = appActionReason.trim();
-      if (reason.length < 5) { setOrgError('Add a short reason before changing a website connection.'); return; }
-      setOrgError(''); setOrgBusy(true);
-      try {
-        const response = await fetch(`/api/org/apps/${encodeURIComponent(appId)}/connection`, {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-          body: JSON.stringify({ action, reason }),
-        });
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          if (body.detail?.code === 'RECENT_MFA_REQUIRED') onRequireMfa();
-          throw new Error(typeof body.detail === 'string' ? body.detail : body.detail?.message || `Request failed (${response.status})`);
-        }
-        setOrgError('');
-        setAppActionReason('');
-        if (action === 'connect') {
-          setNewAppId(String(body.app_id));
-          setNewAppKey(String(body.app_key));
-        } else if (newAppId === appId) {
-          setNewAppId('');
-          setNewAppKey('');
-        }
-        onRefresh();
-      } catch (error) { setOrgError(error instanceof Error ? error.message : `Could not ${action} the website.`); }
-      finally { setOrgBusy(false); }
-    };
     const controlApp = async (appId: string, mode: string) => {
       const reason = appActionReason.trim();
       if (reason.length < 5) { setOrgError('Add a short reason before changing a website control.'); return; }

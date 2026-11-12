@@ -185,10 +185,12 @@ function App() {
       if (showHandoffError) {
         setError(`Your authenticator code was accepted, but the new session could not be loaded: ${message}`);
         setStage('handoff-error');
+      } else if (message === 'Sign-in required.') {
+        setError('');
+        setStage(current => current === 'totp' || current === 'enroll' ? current : 'password');
       } else {
-        // A first visit is expected to have no signed-in session yet.
-        setError(message === 'Sign-in required.' ? '' : message);
-        setStage('password');
+        setError(message);
+        setStage(current => current === 'totp' || current === 'enroll' ? current : 'password');
       }
     }
   }, []);

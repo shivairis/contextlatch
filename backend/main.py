@@ -2444,30 +2444,33 @@ def verify_login(body: CodeBody, request: Request, response: Response, x_csrf_to
 
 
 def _webauthn_origin(request):
-    hostname = request.url.hostname or ""
+    host_header = request.headers.get("host", request.url.netloc or "")
+    if host_header.startswith("["):
+        hostname = host_header[1:host_header.index("]")].lower()
+    elif host_header.count(":") > 1:
+        hostname = host_header.rsplit(":", 1)[0].strip("[]").lower()
+    else:
+        hostname = host_header.rsplit(":", 1)[0].lower()
+    hostname = (request.url.hostname or hostname or "").lower()
     if not hostname:
         raise HTTPException(
             status_code=400,
             detail="Use http://localhost:<port> for local passkey sign-in. The passkey is bound to this site name.",
         )
+    loopback = hostname in {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
     if not IS_PRODUCTION:
-        if hostname in {"localhost", "testclient"}:
+        if loopback:
             rp_id = "localhost"
-        elif hostname in {"127.0.0.1", "::1"}:
+            return rp_id, "{}://{}".format(request.url.scheme, request.url.netloc)
+        render_hostname = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip().lower()
+        if hostname not in ALLOWED_HOSTS and hostname != render_hostname:
             raise HTTPException(
                 status_code=400,
-                detail="Use http://localhost:<port> for local passkey sign-in. The passkey is bound to this site name.",
+                detail="Passkey sign-in is not enabled for this host. Configure an allowed HTTPS deployment hostname.",
             )
-        else:
-            render_hostname = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip().lower()
-            if hostname not in ALLOWED_HOSTS and hostname != render_hostname:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Passkey sign-in is not enabled for this host. Configure an allowed HTTPS deployment hostname.",
-                )
-            if request.url.scheme != "https":
-                raise HTTPException(status_code=400, detail="Passkeys require HTTPS in a deployed environment.")
-            rp_id = hostname
+        if request.url.scheme != "https":
+            raise HTTPException(status_code=400, detail="Passkeys require HTTPS in a deployed environment.")
+        rp_id = hostname
     else:
         if request.url.scheme != "https":
             raise HTTPException(status_code=400, detail="Passkeys require HTTPS in a deployed environment.")
