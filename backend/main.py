@@ -2669,6 +2669,11 @@ class ProtectedAppControl(BaseModel):
     reason: str = Field(..., min_length=5, max_length=300)
 
 
+class ProtectedAppConnection(BaseModel):
+    action: str = Field(..., pattern=r"^(connect|disconnect)$")
+    reason: str = Field(..., min_length=5, max_length=300)
+
+
 class ProtectedAppEvent(BaseModel):
     event_id: str = Field(..., min_length=16, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
     route: str = Field(..., min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_./-]+$")
@@ -3004,6 +3009,56 @@ def update_protected_app_control(app_id: str, body: ProtectedAppControl, request
         db.execute("UPDATE cl_org_apps SET control_mode=?,control_version=?,last_control_error=NULL WHERE app_id=? AND tenant_id=?", (body.mode, version, app_id, tenant_id))
     _event(_sid_hash(request.session["sid"]), "Protected application control requested", "STEP_UP" if body.mode == "step_up" else "RESTRICT" if body.mode == "restrict_sensitive" else "REVOKE" if body.mode == "revoke_sessions" else "ALLOW", detail={"app_id": app_id, "mode": body.mode, "version": version, "reason": body.reason.strip(), "status": "pending_host_acknowledgement"}, tenant_id=tenant_id)
     return {"app_id": app_id, "control_mode": body.mode, "control_version": version, "status": "pending_host_acknowledgement", "message": "The requested control is saved. It takes effect only after the protected website retrieves and acknowledges this version."}
+
+
+@app.post("/api/org/apps/{app_id}/connection")
+def update_protected_app_connection(app_id: str, body: ProtectedAppConnection, request: Request, x_csrf_token: str = Header(default="")):
+    tenant_id, _org_id, _user_id, _role = _require_role(request, "integrations:manage")
+    _csrf(request, x_csrf_token)
+    _require_recent_verification(_require_session(request))
+    with _connect() as db:
+        current = db.execute(
+            "SELECT control_version FROM cl_org_apps WHERE app_id=? AND tenant_id=?",
+            (app_id, tenant_id),
+        ).fetchone()
+        if not current:
+            raise HTTPException(status_code=404, detail="Protected application not found in this organization.")
+        if app_id == "context-lab":
+            raise HTTPException(status_code=409, detail="The built-in Session Lab uses a separate signed integration and cannot be disconnected here.")
+        version = int(current["control_version"]) + 1
+        replacement_key = "clk_" + secrets.token_urlsafe(36)
+        db.execute(
+            """UPDATE cl_org_apps
+               SET secret_hash=?,control_mode='monitor',control_version=?,last_seen=NULL,
+                   last_decision=NULL,last_acknowledged_version=0,last_acknowledged_at=NULL,
+                   last_control_error=NULL
+               WHERE app_id=? AND tenant_id=?""",
+            (_app_key_digest(replacement_key), version, app_id, tenant_id),
+        )
+    _event(
+        _sid_hash(request.session["sid"]),
+        "Protected application connection changed",
+        "ALLOW" if body.action == "connect" else "REVOKE",
+        detail={
+            "app_id": app_id,
+            "action": body.action,
+            "reason": body.reason.strip(),
+            "status": "awaiting_host_reconnect" if body.action == "connect" else "credentials_revoked",
+        },
+        tenant_id=tenant_id,
+    )
+    if body.action == "connect":
+        return {
+            "app_id": app_id,
+            "connected": False,
+            "app_key": replacement_key,
+            "message": "A new one-time app key was created. Configure it only in the host application's server environment and restart that service.",
+        }
+    return {
+        "app_id": app_id,
+        "connected": False,
+        "message": "The previous app key was revoked. Protected requests on the host will fail closed until it is reconnected with a new key.",
+    }
 
 
 @app.get("/api/org/agent/control")

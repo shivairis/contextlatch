@@ -193,10 +193,14 @@ function App() {
     }
   }, []);
 
-  useEffect(() => { 
-    void loadDashboard(); 
-    void api<DemoInfo>('/api/demo-info').then(info => { setDemo(info); setUsername(current => current === 'admin' ? info.username : current); }).catch(() => undefined); 
-    
+  useEffect(() => {
+    void loadDashboard();
+    void api<DemoInfo>('/api/demo-info')
+      .then(info => { setDemo(info); setUsername(current => current === 'admin' ? info.username : current); })
+      .catch(() => undefined);
+  }, [loadDashboard]);
+
+  useEffect(() => {
     // Initialize ContextLatch sensor only when the browser has the console helper and a live session exists.
     const sensor = (typeof window !== 'undefined') ? (window as any).ContextLatchSensor : undefined;
     if (sensor && typeof sensor.init === 'function' && (stage === 'dashboard' || stage === 'handoff-error')) {
@@ -214,7 +218,7 @@ function App() {
       })
       .catch(() => undefined);
     }
-  }, [loadDashboard, stage]);
+  }, [stage]);
 
   useEffect(() => {
     const onPopState = () => { setActivePage(pageFromPath()); setPageData(null); setPageError(''); setPageNotice(''); };
