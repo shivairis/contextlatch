@@ -51,12 +51,13 @@ class FastApiIntegrationTests(unittest.TestCase):
             "CONTEXTLATCH_USERNAME": USERNAME,
             "CONTEXTLATCH_PASSWORD": PASSWORD,
             "CONTEXTLATCH_TOTP_SECRET": TOTP_SECRET,
+            "RENDER_EXTERNAL_HOSTNAME": "contextlatch.onrender.com",
         })
         cls.server = subprocess.Popen(
             [
                 sys.executable, "-m", "uvicorn", "backend.main:app",
                 "--host", "127.0.0.1", "--port", str(cls.port),
-                "--no-proxy-headers",
+                "--proxy-headers", "--forwarded-allow-ips=127.0.0.1",
             ],
             cwd=str(PROJECT_ROOT),
             env=environment,
@@ -128,6 +129,23 @@ class FastApiIntegrationTests(unittest.TestCase):
             raised.exception.headers.get("Location"),
             "http://localhost:8000/?from=ip-alias",
         )
+
+    def test_render_https_hostname_is_used_as_the_passkey_origin(self):
+        request = urllib.request.Request(
+            self.origin + "/api/auth/passkey/options",
+            data=json.dumps({"tenant_id": "demo", "username": USERNAME}).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Host": "contextlatch.onrender.com",
+                "X-Forwarded-Proto": "https",
+            },
+            method="POST",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as raised:
+            self.opener.open(request, timeout=5)
+        self.assertEqual(raised.exception.code, 409)
+        body = json.loads(raised.exception.read())
+        self.assertIn("No passkey is enrolled", body["detail"])
 
     def test_authentication_console_persistence_and_logout_over_http(self):
         status, _, _ = self.request("/api/health")

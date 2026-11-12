@@ -2451,17 +2451,23 @@ def _webauthn_origin(request):
             detail="Use http://localhost:<port> for local passkey sign-in. The passkey is bound to this site name.",
         )
     if not IS_PRODUCTION:
-        if hostname not in {"localhost", "127.0.0.1", "::1", "testclient"}:
+        if hostname in {"localhost", "testclient"}:
+            rp_id = "localhost"
+        elif hostname in {"127.0.0.1", "::1"}:
             raise HTTPException(
                 status_code=400,
                 detail="Use http://localhost:<port> for local passkey sign-in. The passkey is bound to this site name.",
             )
-        if hostname in {"127.0.0.1", "::1"}:
-            raise HTTPException(
-                status_code=400,
-                detail="Use http://localhost:<port> for local passkey sign-in. The passkey is bound to this site name.",
-            )
-        rp_id = "localhost"
+        else:
+            render_hostname = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip().lower()
+            if hostname not in ALLOWED_HOSTS and hostname != render_hostname:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Passkey sign-in is not enabled for this host. Configure an allowed HTTPS deployment hostname.",
+                )
+            if request.url.scheme != "https":
+                raise HTTPException(status_code=400, detail="Passkeys require HTTPS in a deployed environment.")
+            rp_id = hostname
     else:
         if request.url.scheme != "https":
             raise HTTPException(status_code=400, detail="Passkeys require HTTPS in a deployed environment.")
