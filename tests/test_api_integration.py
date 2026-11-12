@@ -38,6 +38,25 @@ class FastApiIntegrationTests(unittest.TestCase):
     def setUpClass(cls):
         cls.directory = tempfile.TemporaryDirectory(prefix="contextlatch-http-test-")
         cls.database = Path(cls.directory.name) / "app.sqlite3"
+        # Model a database created before organization-control acknowledgments
+        # were introduced. Startup must add the new fields before portfolio
+        # requests are served; CREATE TABLE IF NOT EXISTS alone is insufficient.
+        with sqlite3.connect(str(cls.database)) as database:
+            database.execute(
+                """CREATE TABLE cl_org_apps (
+                    app_id TEXT PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    unit_id TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    base_url TEXT NOT NULL,
+                    secret_hash TEXT NOT NULL,
+                    control_mode TEXT NOT NULL DEFAULT 'monitor',
+                    control_version INTEGER NOT NULL DEFAULT 1,
+                    created_at REAL NOT NULL,
+                    last_seen REAL,
+                    last_decision TEXT
+                )"""
+            )
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             cls.port = probe.getsockname()[1]
@@ -330,6 +349,15 @@ class FastApiIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(status, 200, body)
         portfolio = json.loads(self.request("/api/org/portfolio")[2])
+        with sqlite3.connect(str(self.database)) as db:
+            org_app_columns = {
+                row[1] for row in db.execute("PRAGMA table_info(cl_org_apps)")
+            }
+        self.assertTrue({
+            "last_acknowledged_version",
+            "last_acknowledged_at",
+            "last_control_error",
+        }.issubset(org_app_columns))
         # The built-in local Session Lab unit is seeded ahead of user-created units.
         self.assertIn(unit_id, {item["unit_id"] for item in portfolio["units"]})
         app = next(item for item in portfolio["apps"] if item["app_id"] == app_id)

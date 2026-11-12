@@ -583,6 +583,26 @@ def _init_db():
                 consumed_at REAL
             );
         """)
+        # Older hosted databases may already have the organization-app table
+        # but predate control acknowledgements. CREATE TABLE IF NOT EXISTS
+        # does not add columns, and the portfolio endpoint selects them.
+        org_app_columns = {
+            item["name"] for item in db.execute("PRAGMA table_info(cl_org_apps)")
+        }
+        for column, definition in (
+            ("last_acknowledged_version", "INTEGER NOT NULL DEFAULT 0"),
+            ("last_acknowledged_at", "REAL"),
+            ("last_control_error", "TEXT"),
+        ):
+            if column not in org_app_columns:
+                db.execute(
+                    f"ALTER TABLE cl_org_apps ADD COLUMN {column} {definition}"
+                )
+        db.execute(
+            "INSERT OR IGNORE INTO cl_schema_migrations(version,applied_at,description) "
+            "VALUES(12,?,?)",
+            (time.time(), "Add organization application control acknowledgement state"),
+        )
         session_columns = {item["name"] for item in db.execute("PRAGMA table_info(cl_sessions)")}
         if "baseline_evidence" not in session_columns:
             db.execute("ALTER TABLE cl_sessions ADD COLUMN baseline_evidence TEXT NOT NULL DEFAULT '[]'")

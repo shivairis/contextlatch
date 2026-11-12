@@ -41,6 +41,69 @@ shared PostgreSQL backend is configured with `CONTEXTLATCH_DATABASE_URL`; it
 needs a live database deployment and compatibility validation before hosted
 use.
 
+### Push and deploy the main console to Render
+
+The checked-in [render.yaml](./render.yaml) builds both the Python service and
+the React frontend. To publish changes from your local project folder:
+
+```bash
+git status
+git add backend/main.py examples/education_portal.py examples/education_portal.html tests/test_api_integration.py tests/test_education_portal.py render.yaml README.md
+git commit -m "Connect education portal to organization controls"
+git push origin HEAD
+```
+
+In Render, create or update the service from the repository's Blueprint and
+wait for the build to finish. The Blueprint intentionally asks for these
+private values instead of storing them in Git:
+
+- `CONTEXTLATCH_DATABASE_URL`: a managed PostgreSQL connection URL. This is
+  important because passkeys, organizations, and sessions must survive service
+  restarts and deploys; Render's default filesystem is ephemeral.
+- `CONTEXTLATCH_USERNAME` and `CONTEXTLATCH_PASSWORD`: a new operator account
+  name and unique password (at least 12 characters).
+- `CONTEXTLATCH_TOTP_SECRET`: a private Base32 authenticator seed with at
+  least 160 bits.
+- `CONTEXTLATCH_ALLOWED_HOSTS`: `contextlatch.onrender.com`, plus any custom
+  domain you attach.
+
+The Blueprint generates `CONTEXTLATCH_SECRET_KEY` and sets
+`CONTEXTLATCH_TLS_TERMINATED=1` for Render's HTTPS proxy. Do not copy local
+demo credentials or secrets into production. After deploy, confirm
+`https://contextlatch.onrender.com/api/health` reports both API and database
+checks as `ok`, then sign in and open Organization. Existing PostgreSQL
+installations are upgraded additively at startup.
+
+The same Blueprint also defines a separate
+`contextlatch-education-portal` service with its own persistent disk and HTTPS
+URL. It needs a paid Render plan to keep that disk mounted. Its initial
+`CONTEXTLATCH_APP_ID` and `CONTEXTLATCH_APP_KEY` are intentionally left for
+you to supply after registering the portal from the main console:
+
+1. Deploy both services and open
+   `https://contextlatch-education-portal.onrender.com/api/health`.
+2. Sign in to `https://contextlatch.onrender.com`, open **Organization**, add a
+   business unit if needed, and register **Northstar Learning Portal** with
+   base URL `https://contextlatch-education-portal.onrender.com`.
+3. Copy the one-time app ID and key into the education service's private
+   `CONTEXTLATCH_APP_ID` and `CONTEXTLATCH_APP_KEY` settings, then redeploy that
+   service. Never put the key in frontend code or Git.
+4. Open the portal, confirm its connection badge reports **ContextLatch
+   connected**, and verify the app is reporting in the main Organization
+   portfolio. Organization controls (monitor, step-up, restrict sensitive
+   writes, revoke sessions) are enforced by its request middleware.
+
+The education service also requires a private student username, password,
+Base32 TOTP seed, and cookie key. Configure an authenticator app with that
+TOTP seed. Student courses, attempts, MFA replay counters, and sessions belong
+to the portal's own database; the main console receives only minimized
+middleware decision summaries and control acknowledgements.
+
+To redeploy later, push to the branch connected to Render and wait for its
+automatic deploy (or use Render's **Manual Deploy → Deploy latest commit**).
+Do not delete or replace the managed database when a deploy fails; doing so
+deletes organization and passkey records.
+
 ## What the running app observes
 
 After a correct password and a valid, unused six-digit TOTP, the server captures:
@@ -297,6 +360,39 @@ performs biometric or screen-lock verification; the server stores credential
 public-key data, not face images, fingerprints, or biometric templates. A
 deployed host must use HTTPS, a stable production origin, and a reviewed
 credential lifecycle (including recovery and account/device removal).
+
+### Separate education portal
+
+The standalone university-style portal is a separate FastAPI host app at
+`examples/education_portal.py`, with its own UI, SQLite records, student
+authentication, TOTP verification, question papers, and saved practice
+attempts. It is not served inside the ContextLatch console. To run both apps
+locally, start the console on port 8000, register the portal as a protected
+website in Organization using `http://localhost:8001`, then start the portal:
+
+```bash
+CONTEXTLATCH_CONTROL_URL=http://localhost:8000 \
+CONTEXTLATCH_APP_ID=<registered-app-id> \
+CONTEXTLATCH_APP_KEY=<registered-app-key> \
+./venv/bin/python -m uvicorn examples.education_portal:app --host 127.0.0.1 --port 8001
+```
+
+Keep the app key on the portal server only. For a separate Render service, use
+the same Python dependencies and start command
+`uvicorn examples.education_portal:app --host 0.0.0.0 --port $PORT`; set
+`CONTEXTLATCH_CONTROL_URL`, `CONTEXTLATCH_APP_ID`, and
+`CONTEXTLATCH_APP_KEY` in that service's private environment. Also set
+`CONTEXTLATCH_EDU_USERNAME`, `CONTEXTLATCH_EDU_PASSWORD`,
+`CONTEXTLATCH_EDU_TOTP_SECRET`, and `CONTEXTLATCH_EDU_COOKIE_KEY` to unique
+secrets. Mount a persistent Render disk and set `CONTEXTLATCH_EDU_DATABASE`
+to a file path under its mount: without persistent storage, student
+authenticator replay state and practice results are lost on restart or deploy.
+The portal service must use HTTPS in deployment.
+
+The portal's ContextLatch badge refreshes periodically. Use **ContextLatch
+setup** in the top bar to open the main Organization console. The connection
+status and control version are read from the registered app API; they do not
+depend on shared browser cookies or a frontend-exposed app key.
 
 The event payload stores only an event ID, host/action labels, decision, drift
 score, and changed-signal names. It does not transmit the host session ID,

@@ -114,6 +114,20 @@ class SessionLabIntegrationTests(unittest.TestCase):
         )
         with sqlite3.connect(Path(self.directory.name) / "lab.sqlite3") as database:
             database.execute("UPDATE lab_authenticator SET last_counter=-1")
+        with sqlite3.connect(self.console_database) as database:
+            database.execute(
+                "DELETE FROM cl_totp_counters WHERE account=?",
+                ("integration-admin:login",),
+            )
+            database.execute(
+                "UPDATE cl_users SET totp_counter=0, failed_attempts=0, locked_until=NULL "
+                "WHERE username=?",
+                ("integration-admin",),
+            )
+            database.execute(
+                "DELETE FROM cl_failures WHERE key=?",
+                ("totp:integration-admin",),
+            )
 
     def _request(self, url, path, *, method="GET", body=None, user_agent=BASE_AGENT, headers=None, base_url=None):
         encoded = None if body is None else json.dumps(body).encode("utf-8")
@@ -226,6 +240,157 @@ class SessionLabIntegrationTests(unittest.TestCase):
         self.assertGreaterEqual(len(events), 3)
         self.assertTrue(all(row[0] == "context-lab" for row in events))
         self.assertTrue(any("browser" in json.loads(row[3]) for row in events))
+
+    def test_separate_education_portal_connects_to_registered_console_app(self):
+        console_csrf = self._sign_in_to_console()
+        status, unit = self._request(
+            self.console_url,
+            "/api/org/units",
+            method="POST",
+            body={"name": "Education Portal Integration", "parent_unit_id": None},
+            headers={"X-CSRF-Token": console_csrf},
+        )
+        self.assertEqual(status, 200, unit)
+
+        portal_port = _port()
+        portal_url = "http://127.0.0.1:{}".format(portal_port)
+        status, registration = self._request(
+            self.console_url,
+            "/api/org/apps",
+            method="POST",
+            body={
+                "unit_id": unit["unit_id"],
+                "name": "Northstar Education Portal Test",
+                "base_url": portal_url,
+            },
+            headers={"X-CSRF-Token": console_csrf},
+        )
+        self.assertEqual(status, 200, registration)
+
+        portal_directory = Path(self.directory.name) / "education-portal"
+        portal_directory.mkdir(exist_ok=True)
+        environment = self.environment.copy()
+        environment.update({
+            "CONTEXTLATCH_INSTANCE": str(portal_directory),
+            "CONTEXTLATCH_EDU_DATABASE": str(portal_directory / "education.sqlite3"),
+            "CONTEXTLATCH_EDU_COOKIE_KEY": "separate-education-cookie-key-for-integration-only",
+            "CONTEXTLATCH_EDU_TOTP_SECRET": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+            "CONTEXTLATCH_EDU_USERNAME": "portal-integration-student",
+            "CONTEXTLATCH_EDU_PASSWORD": "portal-integration-password",
+            "CONTEXTLATCH_CONTROL_URL": self.console_url,
+            "CONTEXTLATCH_APP_ID": registration["app_id"],
+            "CONTEXTLATCH_APP_KEY": registration["app_key"],
+            "CONTEXTLATCH_EDU_HTTPS": "0",
+        })
+        environment.pop("RENDER", None)
+        portal_process = subprocess.Popen(
+            [
+                sys.executable, "-m", "uvicorn",
+                "examples.education_portal:app",
+                "--host", "127.0.0.1", "--port", str(portal_port),
+                "--no-proxy-headers",
+            ],
+            cwd=str(PROJECT_ROOT),
+            env=environment,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            deadline = time.monotonic() + 20
+            while time.monotonic() < deadline:
+                if portal_process.poll() is not None:
+                    self.fail("Education portal exited before becoming ready.")
+                try:
+                    with urllib.request.urlopen(portal_url + "/api/health", timeout=1) as response:
+                        if response.status == 200:
+                            break
+                except (OSError, urllib.error.URLError):
+                    time.sleep(0.1)
+            else:
+                self.fail("Education portal did not become ready.")
+
+            status, portal_status = self._request(portal_url, "/api/portal/status")
+            self.assertEqual(status, 200, portal_status)
+            self.assertTrue(portal_status["connected"])
+            self.assertEqual(portal_status["app_id"], registration["app_id"])
+            self.assertEqual(portal_status["control_mode"], "monitor")
+
+            totp_secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+            status, login = self._request(
+                portal_url,
+                "/api/auth/login",
+                method="POST",
+                body={
+                    "username": "portal-integration-student",
+                    "password": "portal-integration-password",
+                    "code": _totp(totp_secret),
+                },
+            )
+            self.assertEqual(status, 200, login)
+            portal_csrf = login["csrf_token"]
+
+            status, dashboard = self._request(portal_url, "/api/portal/dashboard")
+            self.assertEqual(status, 200, dashboard)
+            self.assertTrue(dashboard["contextlatch_protected"])
+
+            with sqlite3.connect(self.console_database) as database:
+                reported = database.execute(
+                    "SELECT COUNT(*) FROM cl_org_app_events WHERE app_id=?",
+                    (registration["app_id"],),
+                ).fetchone()[0]
+            self.assertGreaterEqual(reported, 1)
+
+            control = self._request(
+                self.console_url,
+                "/api/org/apps/{}/control".format(registration["app_id"]),
+                method="POST",
+                body={"mode": "restrict_sensitive", "reason": "Verify separate portal enforcement"},
+                headers={"X-CSRF-Token": console_csrf},
+            )
+            self.assertEqual(control[0], 200, control[1])
+            time.sleep(1.1)
+
+            # The next protected request polls and acknowledges the console's
+            # new version; sensitive writes are then denied by host middleware.
+            status, papers = self._request(portal_url, "/api/portal/papers")
+            self.assertEqual(status, 200, papers)
+            first_paper = self._request(
+                portal_url,
+                "/api/portal/papers/" + papers["papers"][0]["paper_id"],
+            )
+            self.assertEqual(first_paper[0], 200, first_paper[1])
+            answers = {question["id"]: 0 for question in first_paper[1]["questions"]}
+            status, restricted = self._request(
+                portal_url,
+                "/api/portal/attempts",
+                method="POST",
+                body={
+                    "paper_id": first_paper[1]["paper_id"],
+                    "answers": answers,
+                    "csrf_token": portal_csrf,
+                },
+                headers={"X-CSRF-Token": portal_csrf},
+            )
+            self.assertEqual(status, 403, restricted)
+            self.assertEqual(
+                restricted["detail"]["code"],
+                "ORGANIZATION_ACTION_RESTRICTED",
+            )
+            with sqlite3.connect(self.console_database) as database:
+                ack = database.execute(
+                    "SELECT control_mode,last_acknowledged_version,control_version "
+                    "FROM cl_org_apps WHERE app_id=?",
+                    (registration["app_id"],),
+                ).fetchone()
+            self.assertEqual(ack[0], "restrict_sensitive")
+            self.assertEqual(ack[1], ack[2])
+        finally:
+            portal_process.terminate()
+            try:
+                portal_process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                portal_process.kill()
+                portal_process.wait(timeout=5)
 
     def _sign_in(self, base_url=None):
         status, config = self._request(self.lab_url, "/api/config")

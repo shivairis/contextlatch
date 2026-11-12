@@ -227,20 +227,16 @@ def _valid_totp(code):
 gate = SessionContextGate(enable_client_sensor=True)
 app = FastAPI(title="Campus Learning Portal", version="1.0.0")
 _control_client = None
-_control_client_error = None
-_control_client_lock = asyncio.Lock()
 
 
 def _client():
-    global _control_client, _control_client_error
+    global _control_client
     if not APP_ID or not APP_KEY:
         raise RuntimeError("This portal is not connected yet. Register it in ContextLatch Organization and configure its server-side app ID and key.")
     if _control_client is None:
         try:
             _control_client = OrganizationControlClient(CONSOLE_URL, APP_ID, APP_KEY, cache_seconds=1)
-            _control_client_error = None
         except ValueError as error:
-            _control_client_error = str(error)
             raise RuntimeError("The portal's ContextLatch connection settings are invalid.") from error
     return _control_client
 
@@ -435,6 +431,7 @@ async def portal_status(request: Request):
         "connected": connected,
         "connection_error": connection_error,
         "app_id": APP_ID or None,
+        "console_url": CONSOLE_URL,
         "control_mode": control.get("control_mode") if control else None,
         "control_version": control.get("control_version") if control else None,
     }
