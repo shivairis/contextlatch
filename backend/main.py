@@ -154,6 +154,7 @@ from contextlatch_core import (
     evaluate_drift,
     request_features,
 )
+from backend.api_v2 import router as api_v2_router
 from contextlatch_core.evidence import EVIDENCE_VERSION, evidence_from_context
 from contextlatch_core.integration import observe_request
 from contextlatch_core.partner_telemetry import (
@@ -874,7 +875,8 @@ class TenantPolicyGate:
 
 
 _middleware_gate = TenantPolicyGate()
-app = FastAPI(title="ContextLatch", version="0.20.0")
+app = FastAPI(title="ContextLatch", version="2.0.0")
+app.include_router(api_v2_router)
 if IS_PRODUCTION:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(ALLOWED_HOSTS))
 
