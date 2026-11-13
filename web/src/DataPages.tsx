@@ -1,6 +1,6 @@
 import { FormEvent, ReactNode, useEffect, useState } from 'react';
 
-export type PageKey = 'overview' | 'sessions' | 'evidence' | 'events' | 'analytics' | 'model' | 'research' | 'integrations' | 'partner-events' | 'organization' | 'policy' | 'operations' | 'agent';
+export type PageKey = 'overview' | 'sessions' | 'evidence' | 'events' | 'analytics' | 'model' | 'organization' | 'policy';
 export const PAGE_META: Record<PageKey, { title: string; subtitle: string; endpoint: string }> = {
   overview: { title: 'Overview', subtitle: 'Current session decision and observed context.', endpoint: '/api/dashboard' },
   sessions: { title: 'Sessions', subtitle: 'Authenticated sessions and their server-recorded state.', endpoint: '/api/sessions' },
@@ -8,29 +8,22 @@ export const PAGE_META: Record<PageKey, { title: string; subtitle: string; endpo
   events: { title: 'Event timeline', subtitle: 'Audit records written by this application.', endpoint: '/api/events?limit=500' },
   analytics: { title: 'Analytics', subtitle: 'Aggregates calculated from persisted application events.', endpoint: '/api/analytics?days=30' },
   model: { title: 'Live ML model', subtitle: 'Research model output is visible in the console; the sensitive-action hold is narrowly gated and remains experimental.', endpoint: '/api/model/status' },
-  research: { title: 'Research evaluation', subtitle: 'Offline benchmark results, when the official dataset run exists.', endpoint: '/api/research/report' },
-  integrations: { title: 'Integrations', subtitle: 'Add the request-context gate to a Python web application.', endpoint: '/api/integrations' },
-  'partner-events': { title: 'Demo app decisions', subtitle: 'Signed decision summaries returned by the protected demo app.', endpoint: '/api/partner/events?app_id=context-lab' },
-  organization: { title: 'Organization security', subtitle: 'Manage business units and connected websites from one organization console.', endpoint: '/api/org/portfolio' },
+  organization: { title: 'Organization security', subtitle: 'Manage business units, members, and roles from one organization console.', endpoint: '/api/org/portfolio' },
   policy: { title: 'Risk policy', subtitle: 'Persistent decision thresholds and context-signal weights.', endpoint: '/api/policy' },
-  operations: { title: 'Deployment readiness', subtitle: 'Live release gates and deployment gaps for this ContextLatch instance.', endpoint: '/api/operations/readiness' },
-  agent: { title: 'Incident response', subtitle: 'Out-of-band response proposals, human approvals, and append-only agent activity.', endpoint: '/api/agent' },
 };
 
 type EventRecord = { event_id: number; created_at: number; event_type: string; decision: string | null; score: number | null; detail: Record<string, unknown> };
-type PartnerEvent = { event_id: string; app_id: string; received_at: number; route: string; decision: string; score: number; changed_signals: string[] };
 type SessionRecord = { session_ref: string; created_at: number; last_seen: number; verified_at: number; status: string; current: boolean; last_decision: string | null; event_count: number; context: Record<string, string> };
 type EvidenceRecord = { name: string; value: string | number | null; source: string; observed_at: number; freshness: string; validated: boolean; validation?: string; limitation?: string; age_seconds?: number; changed?: boolean; provenance_changed?: boolean };
 type RouteRule = { method: string; path_prefix: string; sensitivity: string };
 type Policy = { allow_below: number; step_up_below: number; weights: Record<string, number>; route_rules: RouteRule[]; updated_at?: number };
-type PageProps = { page: PageKey; data: unknown; notice: string; onRefresh: () => void; onProbe: () => void; onSensitiveAction: () => void; onRevoke: (ref: string) => void; onSavePolicy: (policy: Policy) => void; onRequireMfa: () => void; onAgentAction: (path: string, body?: Record<string, unknown>) => void; busy: boolean };
+type PageProps = { page: PageKey; data: unknown; notice: string; onRefresh: () => void; onRevoke: (ref: string) => void; onSavePolicy: (policy: Policy) => void; onRequireMfa: () => void; busy: boolean };
 
 const asRecord = (value: unknown): Record<string, unknown> => value && typeof value === 'object' ? value as Record<string, unknown> : {};
 const asArray = <T,>(value: unknown): T[] => Array.isArray(value) ? value as T[] : [];
 const fmt = (value: unknown) => value == null ? '—' : new Date(Number(value) * 1000).toLocaleString();
 const num = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : 0;
 const pct = (value: unknown) => `${Math.round(num(value) * 100)}%`;
-const datasetDay = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? `${value.toLocaleString()} seconds (day ${(value / 86400).toFixed(2)})` : 'Not recorded';
 
 function Heading({ eyebrow, title, detail, action }: { eyebrow: string; title: string; detail: string; action?: ReactNode }) {
   return <div className="data-heading"><div><div className="eyebrow"><span className="eyebrow-mark"/> {eyebrow}</div><h1>{title}</h1><p>{detail}</p></div>{action}</div>;
@@ -41,14 +34,11 @@ function Panel({ title, detail, children }: { title: string; detail?: string; ch
 function Empty({ children }: { children: ReactNode }) { return <div className="empty-state data-empty">{children}</div>; }
 function DataTable({ children, minWidth = 650 }: { children: ReactNode; minWidth?: number }) { return <div className="table-wrap"><table style={{ minWidth }}>{children}</table></div>; }
 
-export function DataPage({ page, data, notice, onRefresh, onProbe, onSensitiveAction, onRevoke, onSavePolicy, onRequireMfa, onAgentAction, busy }: PageProps) {
+export function DataPage({ page, data, notice, onRefresh, onRevoke, onSavePolicy, onRequireMfa, busy }: PageProps) {
   const payload = asRecord(data);
   const [search, setSearch] = useState('');
   const [decisionFilter, setDecisionFilter] = useState('ALL');
   const [draft, setDraft] = useState<Policy>({ allow_below: 0.3, step_up_below: 0.7, weights: { ip: 0.4, browser: 0.3, operating_system: 0.1, transport: 0.1, client_sensor: 0.1 }, route_rules: [] });
-  const [framework, setFramework] = useState<'FastAPI' | 'Flask'>('FastAPI');
-  const [copied, setCopied] = useState(false);
-  const [copyError, setCopyError] = useState('');
   const [orgUsers, setOrgUsers] = useState<Record<string, unknown>[]>([]);
   const [orgBusy, setOrgBusy] = useState(false);
   const [orgError, setOrgError] = useState('');
@@ -63,12 +53,6 @@ export function DataPage({ page, data, notice, onRefresh, onProbe, onSensitiveAc
   const [newAppId, setNewAppId] = useState('');
   const [appActionReason, setAppActionReason] = useState('');
   const [copiedAppKey, setCopiedAppKey] = useState(false);
-  const [clock, setClock] = useState(Date.now() / 1000);
-  const [desktopAlerts, setDesktopAlerts] = useState(() => {
-    try { return localStorage.getItem('contextlatch.desktop-alerts') === 'on' && 'Notification' in window && Notification.permission === 'granted'; }
-    catch { return false; }
-  });
-  const [desktopAlertMessage, setDesktopAlertMessage] = useState('');
   const organizations = asArray<Record<string, unknown>>(payload.organizations);
   const selectedOrganization = organizations[0];
   const refreshOrganizationUsers = async () => {
@@ -90,94 +74,6 @@ export function DataPage({ page, data, notice, onRefresh, onProbe, onSensitiveAc
     void refreshOrganizationUsers().catch(error => setOrgError(error instanceof Error ? error.message : 'Could not load organization members.'));
   }, [page, selectedOrganization?.tenant_id, data]);
   useEffect(() => { if (page === 'policy' && data) setDraft(data as Policy); }, [page, data]);
-  useEffect(() => {
-    if (page !== 'agent') return;
-    const timer = window.setInterval(() => setClock(Date.now() / 1000), 1000);
-    return () => window.clearInterval(timer);
-  }, [page]);
-  useEffect(() => {
-    if (!desktopAlerts || !('Notification' in window) || Notification.permission !== 'granted') return;
-    let active = true;
-    const checkIncidents = async () => {
-      try {
-        const response = await fetch('/api/agent', { credentials: 'same-origin', cache: 'no-store' });
-        if (!response.ok) return;
-        const result = await response.json();
-        const incidents = asArray<Record<string, unknown>>(result.incidents);
-        const enabledAt = Number(localStorage.getItem('contextlatch.desktop-alerts-since') || Date.now() / 1000);
-        const seen = new Set(JSON.parse(localStorage.getItem('contextlatch.desktop-alerts-seen') || '[]') as string[]);
-        const fresh = incidents.filter(item => Number(item.created_at) >= enabledAt && !seen.has(String(item.incident_id)));
-        for (const incident of fresh) {
-          if (!active) return;
-          const id = String(incident.incident_id);
-          new Notification(`ContextLatch · ${String(incident.severity || 'high').toUpperCase()} incident`, {
-            body: `${String(incident.title || 'Security incident')} — open Incident response to review.`,
-            tag: `contextlatch-${id}`,
-          });
-          seen.add(id);
-        }
-        localStorage.setItem('contextlatch.desktop-alerts-seen', JSON.stringify([...seen].slice(-200)));
-      } catch { /* Keep the console usable if notification polling is unavailable. */ }
-    };
-    void checkIncidents();
-    const timer = window.setInterval(() => void checkIncidents(), 12000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [desktopAlerts]);
-  const enableDesktopAlerts = async () => {
-    if (!('Notification' in window)) { setDesktopAlertMessage('This browser does not support desktop notifications.'); return; }
-    const permission = await Notification.requestPermission();
-    if (permission !== 'granted') { setDesktopAlertMessage('Notification permission was not granted.'); return; }
-    localStorage.setItem('contextlatch.desktop-alerts', 'on');
-    localStorage.setItem('contextlatch.desktop-alerts-since', String(Date.now() / 1000));
-    localStorage.setItem('contextlatch.desktop-alerts-seen', '[]');
-    setDesktopAlerts(true);
-    setDesktopAlertMessage('Desktop alerts enabled while ContextLatch is open.');
-  };
-
-  if (page === 'agent') {
-    const actions = asArray<Record<string, unknown>>(payload.pending_actions);
-    const audit = asArray<Record<string, unknown>>(payload.audit);
-    const incidents = asArray<Record<string, unknown>>(payload.incidents);
-    const notifications = asRecord(payload.incident_notifications);
-    const mode = String(payload.mode || 'dry_run');
-    const enabled = payload.enabled === true;
-    const roleConfigured = payload.database_role_configured === true;
-    const monitorEnabled = payload.monitor_enabled === true;
-    const act = (actionId: string, action: 'approve' | 'reject' | 'undo') => onAgentAction(`/api/agent/actions/${encodeURIComponent(actionId)}/${action}`);
-    return <><Heading eyebrow="OUT-OF-BAND INCIDENT RESPONSE" title="Guarded response agent" detail="The deterministic request policy remains the only authorization path. This agent observes incident bursts separately and can propose only fixed, audited actions." action={<div className="heading-actions"><span className={`data-badge ${enabled ? 'verified' : 'revoked'}`}>{enabled ? 'ACTIONS ENABLED' : 'KILL SWITCH ACTIVE'}</span><button className="button button-secondary" disabled={busy} onClick={onRefresh}>Refresh state</button><button className="button button-primary" disabled={busy || mode !== 'dry_run'} onClick={() => onAgentAction('/api/agent/run')}>Run dry-run review</button><button className="button button-danger" disabled={busy} onClick={() => { if (window.confirm(`${enabled ? 'Stop' : 'Resume'} all incident-agent actions?`)) onAgentAction('/api/agent/kill-switch', { enabled: !enabled }); }}>{enabled ? 'Stop agent actions' : 'Resume agent actions'}</button></div>}/>
-      <div className="agent-status-strip"><div><small>MODE</small><strong>{mode.replaceAll('_', ' ')}</strong></div><div><small>PROVIDER</small><strong>{String(payload.provider || 'unavailable')}</strong></div><div><small>MONITOR</small><strong>{monitorEnabled ? `Polling every ${num(payload.poll_interval_seconds)} seconds` : 'Paused'}</strong></div><div><small>DATABASE ROLE</small><strong>{roleConfigured ? 'Separate PostgreSQL login' : 'Not configured'}</strong></div><div><small>BURST RULE</small><strong>{num(payload.burst_count)} flagged events / {num(payload.burst_window_seconds)} seconds</strong></div></div>
-      {!roleConfigured && <div className="research-note agent-boundary"><b>Incident-agent actions are disabled</b><span>{String(payload.storage_boundary || 'Configure the isolated PostgreSQL agent role before enabling actions.')}</span></div>}
-      {!monitorEnabled && <div className="research-note"><b>Incident polling is paused</b><span>Enable CONTEXTLATCH_AGENT_MONITOR=1 in the service environment to poll persisted request decisions. The manual dry-run button still evaluates the current local event window.</span></div>}
-      <Panel title="AI-assisted incident triage" detail="The shipped IAM-UEBA model contributes a reference signal when a sensitive action is held. ContextLatch then correlates real audit events, prioritizes the incident, and gives an explainable response playbook. It does not invent events or autonomously revoke access.">
-        <div className="incident-delivery-strip"><div><small>EMAIL DELIVERY</small><strong>{notifications.smtp_configured === true ? 'SMTP configured · TLS required' : 'SMTP setup required'}</strong></div><div><small>RECIPIENT</small><strong>{String(notifications.recipient || 'Organization owner email')}</strong></div><div><small>PRIVACY</small><strong>Summary + audit references only</strong></div><div><small>DESKTOP ALERTS</small><button className="button button-secondary" type="button" onClick={() => void enableDesktopAlerts()} disabled={desktopAlerts}>{desktopAlerts ? 'Enabled in this browser' : 'Enable desktop alerts'}</button></div></div>
-        {desktopAlertMessage && <p className="data-notice" role="status">{desktopAlertMessage}</p>}
-        <p className="data-source-note">Desktop alerts check for new persisted incidents every 12 seconds while ContextLatch is open. Email sends independently through the configured SMTP outbox.</p>
-        {notifications.smtp_configured !== true && <p className="data-source-note incident-config-note">Delivery is queued as waiting for configuration. Set CONTEXTLATCH_ALERT_SMTP_HOST, CONTEXTLATCH_ALERT_SMTP_PORT, CONTEXTLATCH_ALERT_SMTP_USER, CONTEXTLATCH_ALERT_SMTP_PASSWORD, and CONTEXTLATCH_ALERT_FROM in the backend environment; the recipient is the active organization owner’s email. Demo addresses ending in .local are never emailed.</p>}
-        {incidents.length === 0 ? <Empty>No real enforcement incidents are recorded yet. A REVOKE, RESTRICT, or model-triggered sensitive-action HOLD creates one automatically.</Empty> : <div className="incident-list">{incidents.map(item => { const evidence = asArray<unknown>(item.evidence_event_ids); const signals = asArray<unknown>(item.signal_names); const notification = asRecord(item.notification); const ml = asRecord(item.ml_evidence); const status = String(item.status || 'open'); const delivery = String(notification.status || 'unknown'); const mlLines = [`Live session model: ${ml.live_model_status || 'not scored'}${ml.live_model_flagged_anomalous === true ? ' · flagged unusual' : ml.live_model_flagged_anomalous === false ? ' · not flagged' : ''}`, `IAM-UEBA: ${ml.dataset_model_status || 'not scored'}${ml.dataset_model_score == null ? '' : ` · score ${num(ml.dataset_model_score).toFixed(4)}`}${ml.dataset_reference_threshold_exceeded === true ? ' · reference threshold exceeded' : ''}`].filter(line => !line.includes('not scored')); return <article className={`incident-card ${String(item.severity || 'high')}`} key={String(item.incident_id)}><div className="incident-card-head"><div><span className="eyebrow">{String(item.severity || 'high').toUpperCase()} · {String(item.triage_source || 'ContextLatch correlation')}</span><h3>{String(item.title || 'Security incident')}</h3></div><span className={`data-badge ${status === 'acknowledged' ? 'verified' : 'attention'}`}>{status}</span></div><p>{String(item.summary || '')}</p><div className="incident-recommendation"><strong>Recommended response</strong><span>{String(item.recommendation || '')}</span></div>{mlLines.length > 0 && <div className="incident-ml-evidence"><strong>Model evidence · advisory</strong>{mlLines.map(line => <span key={line}>{line}</span>)}<small>{String(ml.interpretation || 'Model outputs are advisory, not probabilities of attack.')}</small></div>}<dl><div><dt>Account</dt><dd>{String(item.account || '—')}</dd></div><div><dt>Evidence events</dt><dd>{evidence.length ? evidence.map(String).join(', ') : '—'}</dd></div><div><dt>Signals changed</dt><dd>{signals.length ? signals.map(String).join(', ') : 'No signal labels recorded'}</dd></div><div><dt>Model-triggered hold score</dt><dd>{item.model_score == null ? 'Not applicable to this event' : `${num(item.model_score).toFixed(4)} · not an attack probability`}</dd></div><div><dt>Owner email</dt><dd>{String(notification.recipient_hint || 'No real owner email configured')}</dd></div><div><dt>Email status</dt><dd>{delivery.replaceAll('_', ' ')}{num(notification.attempts) ? ` · ${num(notification.attempts)} attempt(s)` : ''}{notification.error_type ? ` · ${String(notification.error_type)}` : ''}</dd></div><div><dt>Created</dt><dd>{fmt(item.created_at)}</dd></div><div><dt>Incident reference</dt><dd><code>{String(item.incident_id).slice(0, 12)}</code></dd></div></dl><div className="agent-action-buttons">{status === 'open' && <button className="button button-secondary" disabled={busy} onClick={() => onAgentAction(`/api/incidents/${encodeURIComponent(String(item.incident_id))}/acknowledge`)}>Acknowledge incident</button>}{delivery === 'sent' && <span className="data-source-note">Owner notification sent {fmt(notification.sent_at)}</span>}{delivery === 'failed' && <span className="data-source-note">Delivery failed; the notification is retained for retry.</span>}</div></article>; })}</div>}
-      </Panel>
-      <Panel title="Agent proposals and actions" detail="Plans include their reason, evidence event IDs, fixed action name, undo operation, and expiry. Dry-run entries never change the host session. Approve and reject require a fresh authenticator check.">
-        {actions.length === 0 ? <Empty>No pending, dry-run, or reversible active agent actions exist for this organization.</Empty> : <div className="agent-action-list">{actions.map(item => { const plan = asRecord(item.plan); const evidence = asArray<unknown>(plan.evidence_ids); const status = String(item.status || 'pending'); const remaining = Math.max(0, Math.ceil(num(item.expires_at) - clock)); return <article className="agent-action" key={String(item.action_id)}><div className="agent-action-head"><div><span className="eyebrow">{String(plan.type || 'ACTION').replaceAll('_', ' ')}</span><h3>{String(plan.reason || 'No reason supplied')}</h3></div><span className={`data-badge ${status === 'executed' ? 'verified' : status === 'dry_run' ? 'info' : 'attention'}`}>{status.replaceAll('_', ' ')}</span></div><dl><div><dt>Target reference</dt><dd><code>{String(plan.account || '—')}</code></dd></div><div><dt>Evidence IDs</dt><dd>{evidence.length ? evidence.map(String).join(', ') : 'None supplied'}</dd></div><div><dt>Undo operation</dt><dd>{String(plan.undo_operation || 'None')}</dd></div><div><dt>Time to expiry</dt><dd>{remaining ? `${remaining} seconds` : 'Expired'}</dd></div></dl><div className="agent-action-buttons">{status === 'pending' ? <><button className="button button-primary" disabled={busy} onClick={() => act(String(item.action_id), 'approve')}>Approve with MFA</button><button className="button button-secondary" disabled={busy} onClick={() => act(String(item.action_id), 'reject')}>Reject with MFA</button></> : status === 'executed' && ['require_reauth', 'apply_temporary_policy'].includes(String(plan.type)) ? <button className="button button-secondary" disabled={busy} onClick={() => act(String(item.action_id), 'undo')}>Undo with MFA</button> : status === 'dry_run' ? <span className="data-source-note">Dry run only · no host session was changed</span> : null}</div></article>; })}</div>}
-      </Panel>
-      <Panel title="Agent audit" detail="Append-only local records show what was proposed, rejected, approved, executed, undone, or expired. The model never receives session identifiers or credentials.">
-        {audit.length === 0 ? <Empty>No response-agent audit records are available for this organization.</Empty> : <DataTable minWidth={900}><thead><tr><th>TIME</th><th>EVENT</th><th>MODE</th><th>PROVIDER</th><th>DETAIL</th></tr></thead><tbody>{audit.map(item => <tr key={String(item.seq)}><td>{fmt(item.at)}</td><td><span className="data-badge">{String(item.event_type)}</span></td><td>{String(item.mode)}</td><td>{String(item.provider)} · {String(item.provider_version)}</td><td>{String(asRecord(item.payload).reason || asRecord(item.payload).type || asRecord(item.payload).undo_operation || 'Recorded')}</td></tr>)}</tbody></DataTable>}
-      </Panel>
-      <div className="research-note"><b>Action boundaries</b><span>Revoke and organization-wide policy changes are never autonomous. Autonomous mode is limited to reversible reauthentication requests after PostgreSQL role installation. SQLite mode always forces dry_run. Agent suggestions cannot alter the per-request ALLOW / STEP_UP / RESTRICT / REVOKE decision.</span></div>
-      {notice && <p className="data-notice" role="status">{notice}</p>}</>;
-  }
-
-  if (page === 'operations') {
-    const summary = asRecord(payload.summary);
-    const checks = asArray<Record<string, unknown>>(payload.checks);
-    const groups = [...new Set(checks.map(item => String(item.area || 'Other')))];
-    const productionBlocked = payload.production_status === 'blocked';
-    return <><Heading eyebrow="LIVE OPERATIONS & ASSURANCE" title="Deployment readiness" detail="A live review of this running instance: what is configured, what remains a release gate, and why. This page does not award a readiness score." action={<button className="button button-secondary" onClick={onRefresh}>Run checks again</button>}/>
-      <div className="readiness-banner"><span className={`readiness-state-mark ${productionBlocked ? 'blocked' : 'ready'}`}>{productionBlocked ? '!' : '✓'}</span><div><div className="eyebrow">CURRENT INSTANCE · {String(payload.environment || 'unknown').replaceAll('_', ' ').toUpperCase()}</div><h2>{productionBlocked ? 'Not cleared for production' : 'No configured blockers; release review still required'}</h2><p>{String(payload.assessment_boundary || 'This assessment is informational and does not replace deployment review.')}</p><small>Checked {fmt(payload.checked_at)} · Local product review: {String(payload.review_status || 'unknown').replaceAll('_', ' ')}</small></div></div>
-      <div className="data-kpi-grid four"><Kpi label="CHECKS RUN" value={num(summary.checks)} detail="Computed from this server's current settings"/><Kpi label="READY" value={num(summary.ready)} detail="Controls actually observed as configured" tone="green"/><Kpi label="NEEDS ATTENTION" value={num(summary.attention)} detail="Known product or evaluation limitations" tone="amber"/><Kpi label="RELEASE BLOCKERS" value={num(summary.blocked)} detail="Must be addressed before company production use" tone="red"/></div>
-      <div className="readiness-storage-strip"><strong>Runtime evidence</strong><span>Storage: {String(asRecord(payload.storage_observation).engine || 'unknown')}</span><span>Integrity check: {String(asRecord(payload.storage_observation).integrity_check || 'unknown')}</span><span>Schema: {String(asRecord(payload.storage_observation).schema_version || 'unknown')}</span><span>Audit chain: {String(asRecord(payload.audit_observation).status || 'unknown').replaceAll('_', ' ')}</span><span>Records checked: {num(asRecord(payload.audit_observation).checked_events).toLocaleString()}</span></div>
-      {groups.map(area => <Panel key={area} title={area} detail="Observed configuration and the specific change required for this control."><div className="readiness-check-list">{checks.filter(item => String(item.area || 'Other') === area).map((item, index) => <article className={`readiness-check ${String(item.status || 'attention')}`} key={`${area}-${index}`}><div className="readiness-check-head"><strong>{String(item.name || 'Control')}</strong><span className={`data-badge ${String(item.status || 'attention')}`}>{String(item.status || 'attention').replaceAll('_', ' ')}</span></div><p>{String(item.observed || '')}</p><small>{String(item.requirement || '')}</small></article>)}</div></Panel>)}
-      <div className="research-note"><b>How to use this in a company review</b><span>Show the live checks, then discuss the blocked items as an explicit engineering roadmap. ContextLatch is currently an application-layer middleware prototype with local operator tooling; the report does not represent a multi-tenant hosted product, a security certification, or approval for real company traffic.</span></div>
-      {notice && <p className="data-notice" role="status">{notice}</p>}</>;
-  }
 
   if (page === 'organization') {
     const tenantId = String(selectedOrganization?.tenant_id || '');
@@ -367,191 +263,6 @@ export function DataPage({ page, data, notice, onRefresh, onProbe, onSensitiveAc
       <Panel title="Offline research track" detail="LANL model results are a separate enterprise-authentication experiment and do not validate browser-session accuracy."><div className="feature-chips">{asArray<string>(payload.research_candidates).map(candidate=><span key={candidate}>{candidate}</span>)}</div><p className="data-source-note">{String(payload.research_dataset || '')}. {String(payload.research_evaluation || '')}</p><a className="inline-link" href="/research" onClick={event=>{event.preventDefault();window.history.pushState({},'','/research');window.dispatchEvent(new PopStateEvent('popstate'));}}>Open offline research evaluation ↗</a></Panel></>;
   }
 
-  if (page === 'research') {
-    const models = asRecord(payload.models);
-    const iamBenchmark = asRecord(payload.iam_ueba_benchmark);
-    const iamCandidates = asRecord(iamBenchmark.candidate_results);
-    const iamSplit = asRecord(iamBenchmark.split);
-    const metadata = asRecord(payload.run_metadata);
-    const runParameters = asRecord(metadata.parameters);
-    const inputs = asArray<Record<string, unknown>>(payload.required_inputs);
-    const controlledMatrix = asRecord(payload.controlled_matrix);
-    const matrixCases = asArray<Record<string, unknown>>(controlledMatrix.cases);
-    const policies = asRecord(controlledMatrix.policies);
-    const fixedPolicy = asRecord(policies.fixed_weight);
-    const evidencePolicy = asRecord(policies.evidence_aware);
-    const status = String(payload.status || 'not_run');
-    return <>
-      <Heading
-        eyebrow="OFFLINE DATASET EVALUATION"
-        title="Research benchmark"
-        detail="Offline studies train and evaluate the model; the shipped IAM-UEBA model also scores live requests in advisory mode. IAM-UEBA and LANL are separate identity-platform datasets."
-        action={<div className="research-header-actions"><span className={`data-badge ${String(iamBenchmark.status || 'not_run')}`}>IAM-UEBA {String(iamBenchmark.status || 'not_run').replaceAll('_', ' ').toUpperCase()}</span><button className="button button-secondary" onClick={onRefresh}>Refresh report</button></div>}
-      />
-      <Panel title="IAM-UEBA session-mismatch study" detail="A real anonymized IAM event dataset, trained and evaluated locally. The recorded session-mismatch event is a proxy label, not confirmed attack ground truth.">
-        {iamBenchmark.status !== 'complete' ? <>
-          <div className="research-empty"><div className="model-status-icon">M</div><div><h3>Dataset benchmark has not been run</h3><p>{String(iamBenchmark.message || 'No results are shown until the official dataset is downloaded and evaluated.')}</p><pre className="research-command"><code>{String(iamBenchmark.command_example || './venv/bin/python scripts/download_iam_ueba.py && ./venv/bin/python research/iam_ueba_benchmark.py')}</code></pre><a className="inline-link" href={String(iamBenchmark.dataset_source || 'https://zenodo.org/records/22871318')} target="_blank" rel="noreferrer">Open dataset record and terms ↗</a></div></div>
-        </> : <>
-          <div className="data-kpi-grid four">
-            <Kpi label="SOURCE EVENTS" value={num(iamBenchmark.dataset_event_rows).toLocaleString()} detail="Official anonymized IAM records"/>
-            <Kpi label="LOGIN SESSIONS" value={num(iamBenchmark.login_sessions).toLocaleString()} detail="Sessions with a recorded login"/>
-            <Kpi label="MISMATCH PROXIES" value={num(iamBenchmark.mismatch_labeled_sessions).toLocaleString()} detail="Sessions marked mismatch by source system" tone="amber"/>
-            <Kpi label="SELECTED ON CALIBRATION" value={String(iamBenchmark.selected_by_calibration_only || '—').replace(' (supervised proxy-label)', '')} detail="Final holdout was not used for selection"/>
-          </div>
-          <DataTable minWidth={900}><thead><tr><th>MODEL</th><th>HOLDOUT PR-AUC</th><th>HOLDOUT ROC-AUC</th><th>PROXY RECALL</th><th>UNMARKED FLAG RATE</th></tr></thead><tbody>{Object.entries(iamCandidates).map(([name, value])=>{const result=asRecord(value);const holdout=asRecord(result.holdout);return <tr key={name}><td><strong>{name}</strong><small>Selected threshold calibrated on prior period</small></td><td>{holdout.average_precision_proxy_label == null ? '—' : num(holdout.average_precision_proxy_label).toFixed(4)}</td><td>{holdout.roc_auc_proxy_label == null ? '—' : num(holdout.roc_auc_proxy_label).toFixed(4)}</td><td>{holdout.proxy_mismatch_recall_at_calibrated_threshold == null ? '—' : `${(num(holdout.proxy_mismatch_recall_at_calibrated_threshold)*100).toFixed(1)}%`}</td><td>{holdout.unmarked_session_flag_rate == null ? '—' : `${(num(holdout.unmarked_session_flag_rate)*100).toFixed(1)}%`}</td></tr>})}</tbody></DataTable>
-          <div className="stat-list"><Stat label="Temporal split" value={`${num(iamSplit.train_sessions).toLocaleString()} fit · ${num(iamSplit.calibration_sessions).toLocaleString()} calibration · ${num(iamSplit.holdout_sessions).toLocaleString()} untouched holdout`}/><Stat label="Dataset citation / license" value={`${String(iamBenchmark.dataset_doi || '10.5281/zenodo.22871318')} · ${String(iamBenchmark.dataset_license || 'CC BY 4.0')}`}/><Stat label="Model artifact" value={String(iamBenchmark.model_artifact || 'Not saved')}/></div>
-          <p className="data-source-note">{String(iamBenchmark.label_definition || '')} {String(iamBenchmark.promotion_decision || '')} These benchmark scores measure association with the dataset’s recorded mismatch event only. They are not web-session attack accuracy. The trained artifact scores live requests for review, but never controls authorization.</p>
-          <a className="inline-link" href={String(iamBenchmark.dataset_source || 'https://zenodo.org/records/22871318')} target="_blank" rel="noreferrer">Dataset record, schema, citation, and CC BY 4.0 terms ↗</a>
-        </>}
-      </Panel>
-      <Panel title="Controlled policy comparison" detail="A predefined 14-case software evaluation compares the original fixed-weight score with evidence-aware decisions. It is not a labeled dataset or an attack-detection study.">
-        {controlledMatrix.scenario_count == null ? <Empty>The controlled policy matrix has not been generated yet.</Empty> : <>
-          <div className="data-kpi-grid four">
-            <Kpi label="CONTROLLED CASES" value={num(controlledMatrix.scenario_count)} detail="Hand-authored policy scenarios"/>
-            <Kpi label="FIXED-WEIGHT MATCHES" value={`${num(fixedPolicy.matches_hand_authored_expectations)} / ${num(controlledMatrix.scenario_count)}`} detail="Matches expected policy outcomes" tone="amber"/>
-            <Kpi label="EVIDENCE-AWARE MATCHES" value={`${num(evidencePolicy.matches_hand_authored_expectations)} / ${num(controlledMatrix.scenario_count)}`} detail="Matches expected policy outcomes" tone="green"/>
-            <Kpi label="DECISIONS DIFFER" value={num(asRecord(controlledMatrix.comparison).decisions_differ)} detail="Cases where policy responses diverge"/>
-          </div>
-          {matrixCases.length === 0 ? <Empty>The saved matrix has no scenario details.</Empty> : <DataTable minWidth={940}><thead><tr><th>CONTROLLED CASE</th><th>SENSITIVITY</th><th>EXPECTED</th><th>FIXED-WEIGHT</th><th>EVIDENCE-AWARE</th><th>POLICY REASONS</th></tr></thead><tbody>{matrixCases.map(item => <tr key={String(item.case)}><td><strong>{String(item.case || '—').replaceAll('_', ' ')}</strong><small>Hand-authored policy input</small></td><td>{String(item.sensitivity || '—')}</td><td><span className={`data-badge ${String(item.expected_policy_outcome || '').toLowerCase()}`}>{String(item.expected_policy_outcome || '—')}</span></td><td><span className={`data-badge ${String(item.fixed_weight_decision || '').toLowerCase()}`}>{String(item.fixed_weight_decision || '—')}</span></td><td><span className={`data-badge ${String(item.evidence_aware_decision || '').toLowerCase()}`}>{String(item.evidence_aware_decision || '—')}</span></td><td>{asArray<string>(item.evidence_aware_reason_codes).join(' · ') || '—'}</td></tr>)}</tbody></DataTable>}
-          <p className="data-source-note">Generated: {String(controlledMatrix.generated_at_utc || 'timestamp not recorded')} · Labels are hand-authored expected outcomes, not ground truth. This comparison does not establish accuracy, false-challenge rate, user impact, or real-world security benefit.</p>
-        </>}
-      </Panel>
-      {status !== 'complete' ? (
-        <Panel title="No measured report yet" detail="The report is created only by running the benchmark on the official files.">
-          <div className="research-empty">
-            <div className="model-status-icon">R</div>
-            <div>
-              <h3>Required data is not attached to this project</h3>
-              <p>{String(payload.message || 'No benchmark report exists. Obtain the official files before running the documented evaluation.')}</p>
-              <div className="research-requirements">
-                {inputs.length ? inputs.map(input => <div key={String(input.filename)}><strong>{String(input.filename)}</strong><span>{String(input.description)}</span></div>) : <>
-                  <div><strong>auth.txt.gz</strong><span>LANL authentication event stream</span></div>
-                  <div><strong>redteam.txt.gz</strong><span>Matching red-team event markers</span></div>
-                </>}
-              </div>
-              <pre className="research-command"><code>{String(payload.command_example || './venv/bin/python research/lanl_benchmark.py --auth data/lanl/auth.txt.gz --redteam data/lanl/redteam.txt.gz')}</code></pre>
-              <a className="inline-link" href={String(payload.official_source || 'https://csr.lanl.gov/data/cyber1/')} target="_blank" rel="noreferrer">Open LANL access form and dataset terms ↗</a>
-              <p>{String(payload.dataset_access_note || 'Keep the original compressed files unchanged in a local, Git-ignored data directory.')}</p>
-              <p>{String(payload.dataset_scope || 'This enterprise authentication benchmark is not web-session accuracy.')}</p>
-              <p>Dataset DOI: {String(payload.dataset_doi || '10.17021/1179829')} · License: {String(payload.dataset_license || 'See official source terms')}.</p>
-              <p>The benchmark writes an aggregate report and does not affect live session decisions. No data, metrics, or training results are fabricated.</p>
-            </div>
-          </div>
-        </Panel>
-      ) : (
-        <>
-          <div className="data-kpi-grid four">
-            <Kpi label="TRAINING EVENTS" value={Number(payload.training_event_count || 0).toLocaleString()} detail={`${Number(payload.training_redteam_count || 0).toLocaleString()} listed red-team markers`}/>
-            <Kpi label="CALIBRATION" value={Number(payload.calibration_event_count || 0).toLocaleString()} detail={`${Number(payload.calibration_unmarked_sample || 0).toLocaleString()} sampled unmarked of ${Number(payload.calibration_unmarked_seen || 0).toLocaleString()} seen`}/>
-            <Kpi label="HOLDOUT EVENTS" value={Number(payload.test_event_count || 0).toLocaleString()} detail={`${Number(payload.test_unmarked_uniform_sample || 0).toLocaleString()} sampled unmarked of ${Number(payload.test_unmarked_seen || 0).toLocaleString()} seen`}/>
-            <Kpi label="MARKED HOLDOUT" value={Number(payload.test_redteam_count || 0).toLocaleString()} detail={`${num(payload.feature_count)} derived features`}/>
-          </div>
-          <div className="data-two-column">{Object.entries(models).map(([name, result]) => <ModelResult key={name} name={name} result={asRecord(result)}/>)}</div>
-          <p className="data-source-note">{String(payload.warning || 'Dataset limitations apply. These benchmark results are not web-session accuracy.')}</p>
-          <Panel title="Run provenance" detail="Environment, inputs, and fixed parameters recorded by the actual benchmark run.">
-            <div className="stat-list">
-              <Stat label="Started (UTC)" value={String(metadata.started_at_utc || 'Not recorded')}/>
-              <Stat label="Runtime" value={typeof metadata.runtime_seconds === 'number' ? `${metadata.runtime_seconds} seconds` : 'Not recorded'}/>
-              <Stat label="Python / scikit-learn" value={`${String(metadata.python_version || 'Unknown')} / ${String(metadata.scikit_learn_version || 'Unknown')}`}/>
-              <Stat label="NumPy / platform" value={`${String(metadata.numpy_version || 'Unknown')} / ${String(metadata.platform || 'Unknown')}`}/>
-              <Stat label="Input files" value={asArray<Record<string, unknown>>(metadata.inputs).map(input => `${String(input.filename)} (${Number(input.size_bytes || 0).toLocaleString()} bytes)`).join('; ') || 'Not recorded'}/>
-              <Stat label="Sample caps / LOF / seed" value={`${Number(runParameters.maximum_unmarked_training_sample || 0).toLocaleString()} IF train / ${Number(runParameters.maximum_lof_training_sample || payload.lof_training_sample_count || 0).toLocaleString()} LOF train / ${Number(runParameters.maximum_unmarked_calibration_and_holdout_sample || 0).toLocaleString()} cal/test · seed ${String(runParameters.random_seed ?? 'Not recorded')}`}/>
-              <Stat label="Report file" value={String(payload.report_path || 'instance/research/lanl_benchmark.json')}/>
-            </div>
-          </Panel>
-        </>
-      )}
-      <Panel title="Dataset and method" detail="Configuration and limitations from the saved report or documented default protocol.">
-        <div className="stat-list">
-          <Stat label="Dataset" value={String(payload.dataset || 'LANL auth.txt.gz + redteam.txt.gz')}/>
-          <Stat label="Dataset DOI / license" value={`${String(payload.dataset_doi || '10.17021/1179829')} · ${String(payload.dataset_license || 'See official source terms')}`}/>
-          <Stat label="Fit period ends" value={datasetDay(payload.calibration_cutoff_seconds)}/>
-          <Stat label="Calibration ends / holdout starts" value={datasetDay(payload.cutoff_seconds)}/>
-          <Stat label="Threshold" value={String(payload.threshold_method || 'Fit on earlier events; calibrate on a separate predeclared unmarked window; evaluate on the final chronological holdout.')}/>
-          <Stat label="Label meaning" value={String(payload.label_definition || 'Listed red-team events are positive markers; unlisted rows are unmarked, not confirmed benign.')}/>
-        </div>
-        <a className="inline-link" href={String(payload.official_source || 'https://csr.lanl.gov/data/cyber1/')} target="_blank" rel="noreferrer">Official LANL dataset page ↗</a>
-        {typeof payload.dataset_citation === 'string' && <p className="data-source-note">Citation: {payload.dataset_citation}</p>}
-      </Panel>
-    </>;
-  }
-
-  if (page === 'integrations') {
-    const snippets = {
-      FastAPI: `from fastapi import FastAPI, Request\nfrom contextlatch import ContextLatchMiddleware, SessionContextGate\n\napp = FastAPI()\ngate = SessionContextGate()\n\nasync def resolve_host_session(request: Request):\n    # Validate the host cookie and return its server-side mutable session record.\n    credential = request.cookies.get("app_session")\n    return await host_sessions.get_authenticated(credential) if credential else None\n\nasync def revoke_host_session(record: dict, request: Request):\n    # Invalidate the credential in the host application's session store.\n    await host_sessions.revoke(record["id"])\n\napp.add_middleware(\n    ContextLatchMiddleware,\n    session_resolver=resolve_host_session,\n    revoke_session=revoke_host_session,\n    gate=gate,\n    excluded_paths=("/login", "/mfa/verify", "/health"),\n)\n\nasync def after_login_mfa_success(record: dict, request: Request):\n    gate.capture_request_after_auth(record, request)\n    await host_sessions.save(record)  # Persist the baseline server-side.\n\nasync def after_step_up_mfa_success(record: dict, request: Request):\n    gate.refresh_request_after_step_up(record, request)\n    await host_sessions.save(record)\n    # The host retries the blocked protected request after this succeeds.`,
-      Flask: `from flask import Flask, jsonify, request
-from contextlatch import FlaskContextLatch, SessionContextGate
-
-app = Flask(__name__)
-gate = SessionContextGate()
-
-def resolve_host_session(request):
-    token = request.cookies.get("app_session")
-    return host_sessions.get_authenticated(token) if token else None
-
-def revoke_host_session(record, request):
-    host_sessions.revoke(record["id"])  # Invalidate the host credential.
-
-def action_sensitivity(request):
-    if request.path.startswith(("/payments", "/admin", "/account/delete")):
-        return "critical"
-    return "high" if request.method in {"POST", "PUT", "PATCH", "DELETE"} else "normal"
-
-latch = FlaskContextLatch(
-    app,
-    session_resolver=resolve_host_session,
-    revoke_session=revoke_host_session,
-    gate=gate,
-    action_sensitivity=action_sensitivity,
-    excluded_endpoints=("login", "verify_mfa", "step_up", "health"),
-)
-
-# After host password + MFA succeeds; persist this in the server-side store.
-def after_login_mfa_success(record):
-    latch.capture_after_auth(record, request)
-    host_sessions.save(record)
-
-# After the host verifies step-up MFA; save, then retry the blocked action.
-def after_step_up_mfa_success(record):
-    latch.refresh_after_step_up(record, request)
-    host_sessions.save(record)
-
-@app.get("/account/transfer")
-@latch.protect("critical")
-def transfer():
-    return jsonify({"ok": True})  # Protected route runs only after policy ALLOW.`,
-    };
-    const snippet = snippets[framework];
-    const copy = async () => {
-      try {
-        await navigator.clipboard.writeText(snippet);
-        setCopyError('');
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 1800);
-      } catch {
-        setCopied(false);
-        setCopyError('Clipboard access was denied. Select and copy the integration code manually.');
-      }
-    };
-    return <><Heading eyebrow="APPLICATION-LEVEL SECURITY MIDDLEWARE" title="Add ContextLatch to your app" detail="Install the Python component in the host application's environment. It runs in the request pipeline; there is no second ContextLatch dashboard or replacement login system." action={<div className="heading-actions"><button className="button button-secondary" disabled={busy} onClick={onProbe}>{busy ? 'Checking…' : 'Test mounted middleware'}</button><button className="button button-primary" disabled={busy} onClick={onSensitiveAction}>{busy ? 'Checking…' : 'Run protected action'}</button></div>}/>
-      {notice && <div className="data-notice" role="status">{notice}</div>}
-      <div className="data-two-column"><Panel title={`Install ${String(payload.package || 'ContextLatch middleware')} · v${String(payload.version || '0.4.0')}`} detail={payload.published ? 'Install the published package into the host app environment.' : payload.wheel_available ? 'A source install and a built local wheel are available; a public PyPI release is not available yet.' : 'Install from source or build the local wheel using the documented command; a public PyPI release is not available yet.'}><strong>Editable source for development</strong><pre className="integration-code"><code>{String(payload.installation || 'python -m pip install -e "/absolute/path/to/contextlatch-source"')}</code></pre><strong>{payload.wheel_available ? 'Built wheel for a host environment' : 'Build a wheel for a host environment'}</strong><pre className="integration-code"><code>{String(payload.wheel_installation || 'python -m pip install "/absolute/path/to/contextlatch-source/dist/contextlatch_session_middleware-0.4.0-py3-none-any.whl"')}</code></pre><p className="data-source-note">Replace the source path with this checkout's absolute path. Wheel artifact: {String(payload.wheel_artifact || 'dist/contextlatch_session_middleware-0.4.0-py3-none-any.whl')}. Install into the host app's own virtual environment. Flask and FastAPI dependencies are independent optional extras.</p></Panel><Panel title="What stays in your app" detail="ContextLatch integrates into the host's existing identity and session lifecycle."><div className="policy-steps"><div><b>YOUR APP</b><span>Login, MFA, cookies, server-side session store, user experience.</span></div><div><b>CONTEXTLATCH</b><span>Observe evidence and enforce ALLOW / STEP-UP / RESTRICT / REVOKE before protected route logic.</span></div><div><b>YOUR APP</b><span>Verify step-up MFA, persist refreshed baseline, and invalidate revoked sessions.</span></div></div></Panel></div>
-      <div className="data-kpi-grid four"><Kpi label="ASGI MIDDLEWARE" value="FastAPI" detail="Starlette-compatible request pipeline"/><Kpi label="ALSO SUPPORTED" value="Flask" detail="Before-request extension and route sensitivity"/><Kpi label="HOST OWNS" value="Authentication" detail="No parallel sign-in product"/><Kpi label="HOST OWNS" value="Session store" detail="Keep state server-side"/></div>
-      <Panel title={`${framework} host integration`} detail="Use a mutable server-side session record from Redis or a database; never put the context baseline in a client-readable cookie."><div className="code-toolbar"><label className="framework-picker">Host framework<select value={framework} onChange={event => { setFramework(event.target.value as 'FastAPI' | 'Flask'); setCopyError(''); }}><option>FastAPI</option><option>Flask</option></select></label><button className="button button-secondary" onClick={() => void copy()}>{copied ? 'Copied' : 'Copy integration'}</button></div>{copyError && <p className="error-text" role="alert">{copyError}</p>}<pre className="integration-code"><code>{snippet}</code></pre></Panel>
-      <div className="data-two-column"><Panel title="Signals observed" detail="Collected from the request seen by your application."><div className="feature-chips">{asArray<string>(payload.trusted_signals).map(signal => <span key={signal}>{signal}</span>)}</div><p className="data-source-note">{String(payload.proxy_note || 'Forwarded-IP headers are ignored unless trusted proxy handling is configured by the host application.')}</p><div className="research-note"><b>Model-triggered action hold</b><span>On this sensitive POST route, an IAM-UEBA reference-threshold alert can pause the operation before route code runs. A valid TOTP approves one retry for this session, method, and route; the operation is then recorded locally. The model never revokes the session.</span></div></Panel><Panel title="Request outcomes" detail="The middleware acts before the protected route runs."><div className="policy-steps"><div><b>ALLOW</b><span>Route continues normally.</span></div><div><b>STEP-UP · HTTP 428</b><span>Protected route is blocked; the host verifies MFA, refreshes the baseline, then retries.</span></div><div><b>RESTRICT · HTTP 403</b><span>Sensitive action is blocked until required evidence is available.</span></div><div><b>MODEL HOLD · HTTP 423</b><span>Only the flagged sensitive write is paused. Fresh TOTP grants one same-route retry.</span></div><div><b>REVOKE · HTTP 401</b><span>Host callback invalidates its server-side session; route is blocked.</span></div></div></Panel></div>
-      <div className="research-note"><b>Connected protected app</b><span>The demo host has its own sign-in and session, while using the policy configured here. Its middleware checks each protected request, then sends a signed, minimized decision summary back to this console. Sign in to capture its baseline, change a request context, and retry a protected action.</span><a className="inline-link" href="/session-lab/">Open protected app →</a></div>
-      <div className="research-note"><b>Controlled scenarios</b><span>Run isolated, clearly labeled request cases through the same middleware implementation. These are repeatable test scenarios, not real attacker activity.</span><a className="inline-link" href="/attack-lab/">Open scenario lab →</a></div>
-      <div className="research-note"><b>One product, two connected roles</b><span>This workspace manages policy and reviews decisions. The protected app demonstrates that policy running inside an application. Both are served from one ContextLatch address; the demo app keeps its own host session so the integration remains realistic. Decision summaries return here without session credentials, IP values, or raw User-Agent strings. FastAPI and Flask adapters remain available to developers in the source examples.</span><a className="inline-link" href="/session-lab/">Open protected app →</a></div></>;
-  }
-
-  if (page === 'partner-events') {
-    const events = asArray<PartnerEvent>(payload.events);
-    return <><Heading eyebrow="CONNECTED PROTECTED APP" title="Demo app decisions" detail="ContextLatch checked these requests before the protected demo route ran. Decision summaries return here for review." action={<button className="button button-secondary" onClick={onRefresh}>Refresh events</button>}/>
-      <div className="data-kpi-grid four"><Kpi label="RECEIVED EVENTS" value={num(payload.total)} detail="Persisted signed host decisions"/><Kpi label="ALLOW" value={events.filter(item=>item.decision==='ALLOW').length} detail="Protected host route continued" tone="green"/><Kpi label="STEP-UP" value={events.filter(item=>item.decision==='STEP_UP').length} detail="Host requested TOTP"/><Kpi label="REVOKE" value={events.filter(item=>item.decision==='REVOKE').length} detail="Host revoked its session" tone="amber"/></div>
-      <Panel title="Decision summaries" detail="The host sends signed, minimized events. Session IDs, credentials, IP values, raw User-Agent, and workspace content are excluded."><p className="data-source-note">{String(payload.source || 'Signed summaries from the connected ContextLatch demo app.')}</p>{events.length===0?<Empty>No decisions yet. Open the protected app demo, sign in, and check a request.</Empty>:<DataTable minWidth={760}><thead><tr><th>RECEIVED</th><th>APP</th><th>PROTECTED ACTION</th><th>DECISION</th><th>DRIFT</th><th>CHANGED SIGNALS</th></tr></thead><tbody>{events.map(item=><tr key={item.event_id}><td>{fmt(item.received_at)}</td><td><strong>{item.app_id}</strong><small>ContextLatch demo app</small></td><td>{item.route}</td><td><span className={`data-badge ${item.decision.toLowerCase()}`}>{item.decision}</span></td><td>{num(item.score).toFixed(2)}</td><td>{item.changed_signals.length?item.changed_signals.join(', '):'—'}</td></tr>)}</tbody></DataTable>}</Panel>
-      <div className="research-note"><b>Evidence boundary</b><span>These entries are actual requests made to the protected demo app. A changed User-Agent may affect the middleware decision, but it is client-asserted evidence and does not prove an attack. The protected app—not the console—executes an allowed action.</span><a className="inline-link" href="/session-lab/">Open protected app →</a></div></>;
-  }
-
   if (page === 'policy') {
     const weightTotal = Object.values(draft.weights).reduce((sum, value) => sum + Number(value || 0), 0);
     const labels: Record<string, string> = { ip: 'Network address', browser: 'Browser family', operating_system: 'Operating system', transport: 'HTTP / HTTPS' };
@@ -591,8 +302,4 @@ function eventSummary(item: EventRecord) {
   if (changes) return `Changed observed signals: ${changes}`;
   if (Array.isArray(item.detail?.signals)) return 'Context recorded from the authenticated request';
   return item.detail && Object.keys(item.detail).length ? JSON.stringify(item.detail) : 'No additional event detail';
-}
-function ModelResult({ name, result }: { name: string; result: Record<string, unknown> }) {
-  const metrics = Object.entries(result).filter(([, value]) => typeof value === 'number' && Number.isFinite(value));
-  return <Panel title={name} detail="Metrics calculated from the saved chronological holdout report.">{metrics.length ? <div className="stat-list">{metrics.map(([key, value]) => <Stat key={key} label={key.replaceAll('_', ' ')} value={Number(value).toFixed(4)}/>)}</div> : <Empty>No numeric metrics were saved.</Empty>}</Panel>;
 }

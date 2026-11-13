@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { DataPage, PAGE_META, PageKey } from './DataPages';
-import { ArrowRight, BarChart3, Building2, Cpu, FileText, Globe, Info, LayoutDashboard, List, Moon, Puzzle, ShieldCheck, Sun, Users, X, type LucideIcon } from 'lucide-react';
+import { ArrowRight, BarChart3, Building2, Cpu, FileText, Globe, Info, LayoutDashboard, List, Moon, ShieldCheck, Sun, Users, X, type LucideIcon } from 'lucide-react';
 
 type Signal = { key: string; label: string; baseline: string; current: string; weight: number; changed: boolean; contribution: number };
 type EventItem = { event_id: number; created_at: number; event_type: string; decision: string | null; score: number | null; detail: Record<string, unknown> };
@@ -98,7 +98,7 @@ function serializeAttestation(credential: PublicKeyCredential) {
 
 const iconMap: Record<string, LucideIcon> = {
   overview: LayoutDashboard, context: Globe, analytics: Globe, events: List, model: Cpu,
-  sessions: Users, integrations: Puzzle, 'partner-events': Puzzle, organization: Building2,
+  sessions: Users, organization: Building2,
   operations: BarChart3, research: FileText, policy: FileText, shield: ShieldCheck,
   arrow: ArrowRight, close: X, 'theme-dark': Moon, 'theme-light': Sun, info: Info, agent: ShieldCheck,
 };
@@ -313,42 +313,6 @@ function App() {
     setPageData(result); setPageRevision(value => value + 1);
   });
 
-  const agentAction = (path: string, body: Record<string, unknown> = {}) => runSensitiveAction(async () => {
-    const result = await api<{ outcomes?: { status: string }[]; enabled?: boolean; status?: string }>(path, {
-      method: 'POST', headers: { 'X-CSRF-Token': csrf }, body: JSON.stringify(body),
-    });
-    const outcomeCount = result.outcomes?.length || 0;
-    setPageNotice(path.endsWith('/kill-switch')
-      ? (result.enabled ? 'Agent action gate is enabled.' : 'Kill switch is active; new agent actions are stopped.')
-      : outcomeCount ? `Dry-run review recorded ${outcomeCount} outcome${outcomeCount === 1 ? '' : 's'} in the agent audit.`
-      : `Agent request completed${result.status ? `: ${result.status}` : ''}.`);
-    setPageRevision(value => value + 1);
-  });
-
-  const probeIntegratedMiddleware = () => runSensitiveAction(async () => {
-    const result = await api<{
-      protected_route_reached: boolean;
-      middleware_decision: string;
-      score: number;
-      changes: string[];
-      message: string;
-    }>('/api/integration/probe');
-    setPageNotice(
-      `Mounted middleware returned ${result.middleware_decision} (drift ${result.score.toFixed(2)}); the existing host's protected route ran.`,
-    );
-    setPageRevision(value => value + 1);
-  });
-
-  const executeProtectedDemoAction = () => runSensitiveAction(async () => {
-    const holdId = actionHoldId.current;
-    const result = await api<{ executed: boolean; action_id: string; message: string; hold_released: boolean }>(
-      '/api/integration/protected-action',
-      { method: 'POST', headers: { 'X-CSRF-Token': csrf, ...(holdId ? { 'X-ContextLatch-Hold-ID': holdId } : {}) }, body: '{}' },
-    );
-    actionHoldId.current = '';
-    setPageNotice(`${result.message} Reference: ${result.action_id}${result.hold_released ? ' · one-time hold released after TOTP' : ''}.`);
-    setPageRevision(value => value + 1);
-  });
 
   useEffect(() => {
     if (stage !== 'dashboard') return;
@@ -559,12 +523,7 @@ function App() {
     events: { title: 'How to read the timeline', body: 'Each row is an event the backend actually recorded, such as an authentication step, policy decision, middleware evaluation, or session action. An empty result means there are no matching stored events—not that incidents were hidden.', source: 'Source: persisted audit events for this account.' },
     analytics: { title: 'How to read these metrics', body: 'Counts group recorded service events by date and decision. They describe this service’s operation; they are not attack counts, prevention rates, or model-accuracy measurements.', source: 'Source: aggregates computed from the stored audit history.' },
     model: { title: 'How live anomaly scoring works', body: 'Isolation Forest and Local Outlier Factor score coarse numeric features against an account profile built from distinct, actual requests accepted by the evidence-aware policy and successful authenticator checks. The score is advisory-only and does not alter authorization.', source: 'Experimental only: no labeled browser-session evaluation establishes effectiveness, accuracy, or false-challenge rate.' },
-    research: { title: 'Separate dataset, separate claim', body: 'The offline benchmark compares detectors on LANL enterprise Windows authentication events. It is not browser traffic and does not validate the live session model. Only the official run report can show measured results; a missing report stays “not run.”', source: 'Positive labels are listed red-team events; other rows are unmarked, not confirmed benign.' },
-    integrations: { title: 'What “integrated” means here', body: 'This app mounts the installable ContextLatch middleware on its protected probe route. In another product, that host must provide its own authenticated server-side session resolver, MFA step-up flow, storage, and revocation callback. Installing the package alone does not wire those responsibilities automatically.', source: 'The test button exercises the middleware in this app; code samples show the host integration contract.' },
-    'partner-events': { title: 'How the connected demo works', body: 'The protected demo app runs inside the ContextLatch service under its own app path. It reads the current demo policy through a signed control endpoint, enforces decisions in its middleware, and sends a timestamped signed summary back for review. It retains its own demo login and local session store to represent a real host integration.', source: 'These are actual local demo requests and policy decisions; they are not production customer activity or attack metrics.' },
     policy: { title: 'How policy makes a decision', body: 'Changed configured signals contribute to a drift score, then provenance, freshness, and route sensitivity qualify the response. Weak client signals cannot revoke by themselves; critical actions can be restricted when required evidence is missing or stale. Thresholds are editable policy settings, not thresholds learned from research.', source: 'Changes are persisted by the service and require a recent authenticator check.' },
-    operations: { title: 'Readiness is evidence, not a grade', body: 'The backend checks the configuration and stored state of this specific instance, then lists release gates that are not implemented or configured. This is designed to make technical reviews concrete and expose what must be done before a company deployment.', source: 'A green local check is not a security certification; organization isolation, shared storage, independent audit anchoring, external monitoring, recovery drills, and third-party review remain release gates.' },
-    agent: { title: 'Incident response stays outside authorization', body: 'The monitor reads stored incident decisions on a separate schedule. A deterministic guard validates every proposed fixed action before it is logged, queued, or executed. The session decision engine remains unchanged.', source: 'Action mode requires a separate PostgreSQL agent login; SQLite deployments remain in dry-run mode. Approval and rejection require CSRF protection and recent TOTP.' },
     organization: { title: 'One console for the organization portfolio', body: 'Business units group registered websites under the signed-in organization. Each site has its own server credential, decision feed, and versioned control state. A site is considered connected only after its host adapter reports in.', source: 'Site controls remain pending until the website acknowledges enforcement. A registry entry by itself does not protect a website.' },
   };
   return <div className="app-shell">
@@ -572,7 +531,7 @@ function App() {
       <a className="brand" aria-label="ContextLatch home" href="/" onClick={event => { event.preventDefault(); navigate('overview'); }}><span className="brand-mark" aria-hidden="true">C</span><span className="brand-name">Context<span>Latch</span></span></a>
       <div className="side-caption">SECURITY CONSOLE</div>
       <nav className="side-nav" aria-label="Workspace navigation">
-        {([['overview','Overview'],['sessions','Sessions'],['organization','Organization security'],['evidence','Evidence & provenance'],['events','Event timeline'],['analytics','Analytics'],['model','Live ML model'],['research','Research evaluation'],['integrations','Integrations'],['partner-events','Host app events'],['agent','Incident response'],['policy','Risk policy'],['operations','Deployment readiness']] as [PageKey,string][]).map(([key,label]) => <a key={key} className={activePage===key?'selected':''} aria-label={label} aria-current={activePage===key?'page':undefined} title={label} href={key==='overview'?'/':`/${key}`} onClick={event=>{event.preventDefault();navigate(key);}}>{icon(key)}<span>{label}</span>{key==='events'&&<span className="nav-count">{snapshot.events.length}</span>}</a>)}
+        {([['overview','Overview'],['organization','Organization'],['sessions','Sessions'],['evidence','Evidence & provenance'],['events','Event timeline'],['analytics','Analytics'],['model','Live ML model'],['policy','Risk policy']] as [PageKey,string][]).map(([key,label]) => <a key={key} className={activePage===key?'selected':''} aria-label={label} aria-current={activePage===key?'page':undefined} title={label} href={key==='overview'?'/':`/${key}`} onClick={event=>{event.preventDefault();navigate(key);}}>{icon(key)}<span>{label}</span>{key==='events'&&<span className="nav-count">{snapshot.events.length}</span>}</a>)}
       </nav>
       <div className="sidebar-bottom"><div className="env-card"><span className="env-dot"/><div><strong>{runtimeLabel}</strong><small>Live requests · {snapshot.storage_engine || 'configured storage'}</small></div></div><div className="account-row"><div className="avatar" aria-hidden="true">{snapshot.account.slice(0,1).toUpperCase()}</div><div><strong>{snapshot.account}</strong><small>Authenticated account</small></div><button type="button" title="Sign out" aria-label="Sign out" onClick={()=>void signOut()} disabled={busy}>↗</button></div></div>
     </aside>
@@ -582,19 +541,6 @@ function App() {
         {pageError && <div className="data-error" role="alert"><strong>Action needs attention</strong><span>{pageError}</span></div>}
         {activePage === 'overview' ? <>
         <section className="page-heading"><div><div className="eyebrow"><span className="eyebrow-mark"/> APPLICATION-LAYER SESSION DEFENSE</div><h1>Session overview</h1><p>Live request context, server-side policy, and the decision for this request.</p></div><div className="heading-actions"><span className={`active-chip ${stepUpRequired?'step-up':''}`}><i/> {stepUpRequired?'VERIFICATION REQUIRED':'SESSION ACTIVE'}</span><button className="button button-primary" onClick={()=>{setChallenge(true);setError('');}}>Verify identity</button><button className="button button-secondary" onClick={()=>void enrollPasskey()} disabled={busy}>Add device passkey</button><button className="button button-secondary" onClick={()=>void exportEvents()}>Export evidence <span>↓</span></button><button className="button button-secondary" title="Requires recent authenticator verification. The backup contains sensitive local account and session data." onClick={()=>void exportDatabaseBackup()}>Backup database <span>↓</span></button><button className="button button-quiet" onClick={()=>void endSession()} disabled={busy}>End session</button></div></section>
-        <section className="demo-launch" aria-labelledby="demo-launch-title">
-          <div className="demo-launch-copy">
-            <div className="eyebrow"><span className="eyebrow-mark"/> CONNECTED APPLICATION DEMO</div>
-            <h2 id="demo-launch-title">See ContextLatch protect a live app</h2>
-            <p>ContextLatch keeps the policy here. The protected demo app checks real requests with the middleware, then returns a privacy-minimized decision to this console. Open it without leaving ContextLatch.</p>
-            <div className="demo-steps"><span><b>01</b> Open the protected app</span><span><b>02</b> Sign in as its demo user</span><span><b>03</b> Check a request and review the result</span></div>
-          </div>
-          <div className="demo-launch-actions">
-            <a className="button button-primary" href="/session-lab/">Open protected app <span aria-hidden="true">→</span></a>
-            <button className="button button-secondary" onClick={()=>navigate('partner-events')}>View host decisions</button>
-            <a className="demo-lab-link" href="/attack-lab/">Run controlled scenarios →</a>
-          </div>
-        </section>
         <p className="data-source-note">Database backups contain sensitive local account, session, and audit data; an older database may also contain unused model observations. Store backups securely and do not share them.</p>
 
         <section className={`decision-banner ${result.decision.toLowerCase()}`} aria-live="polite"><div className="decision-icon">{icon('shield')}</div><div><div className="banner-label">LIVE POLICY DECISION <span>·</span> {result.decision.replace('_',' ')}</div><strong>{result.decision==='ALLOW'?'Request context matches policy':result.decision==='STEP_UP'?'Additional verification required':result.decision==='RESTRICT'?'Sensitive action restricted':'Session revoked'}</strong><p>{result.changes.length?`Changed observed signals: ${result.changes.join(', ')}.`:'No configured context signal changed from this session baseline.'} Evidence policy: {(result.reason_codes||[]).join(', ')||'no escalation reason'}. This is the actual request received by the local API; it is not generated demo telemetry.</p>{result.ml.anomalous&&<div className="research-note"><b>Advisory model flag</b><span>IF + LOF ranked this request at the {result.ml.percentile ?? '—'}th percentile. This experimental score is for review and did not change the authorization decision.</span></div>}</div><span className="decision-pill">{result.risk} RISK</span></section>
@@ -636,13 +582,13 @@ function App() {
         <footer className="page-footer"><span>ContextLatch <b>·</b> Security console</span><span>FastAPI <b>·</b> React + TypeScript <b>·</b> {snapshot.storage_engine || 'Configured storage'}</span></footer>
         </> : <>
           {pageData && <section className="page-guide"><div className="page-guide-icon">{icon('info')}</div><div><div className="eyebrow">UNDERSTANDING {PAGE_META[activePage].title.toUpperCase()}</div><h2>{pageGuides[activePage].title}</h2><p>{pageGuides[activePage].body}</p><small>{pageGuides[activePage].source}</small></div></section>}
-          {pageData ? <DataPage page={activePage} data={pageData} notice={pageNotice} onRefresh={() => setPageRevision(value => value + 1)} onProbe={probeIntegratedMiddleware} onSensitiveAction={executeProtectedDemoAction} onRevoke={revokeSession} onSavePolicy={savePolicy} onRequireMfa={requestPageVerification} onAgentAction={agentAction} busy={busy}/> : !pageError && <div className="page-loading skeleton-content" aria-label={`Loading ${PAGE_META[activePage].title}`}><div className="skeleton-line wide"/><div className="skeleton-grid"><i/><i/><i/></div><div className="skeleton-block"/></div>}
+          {pageData ? <DataPage page={activePage} data={pageData} notice={pageNotice} onRefresh={() => setPageRevision(value => value + 1)}  onRevoke={revokeSession} onSavePolicy={savePolicy} onRequireMfa={requestPageVerification} busy={busy}/> : !pageError && <div className="page-loading skeleton-content" aria-label={`Loading ${PAGE_META[activePage].title}`}><div className="skeleton-line wide"/><div className="skeleton-grid"><i/><i/><i/></div><div className="skeleton-block"/></div>}
           <footer className="page-footer"><span>ContextLatch <b>·</b> Security console</span><span>FastAPI <b>·</b> React + TypeScript <b>·</b> {snapshot.storage_engine || 'Configured storage'}</span></footer>
         </>}
       </div>
     </main>
     {challenge&&<div className="modal-scrim" role="presentation"><section className="verify-modal" role="dialog" aria-modal="true" aria-labelledby="verify-title"><button className="modal-close" type="button" disabled={busy} onClick={()=>void closeChallenge()} aria-label="Close">{icon('close')}</button><div className="modal-mark">{icon('shield')}</div><div className="eyebrow">AUTHENTICATOR CHECK</div><h2 id="verify-title">Verify it’s you</h2><p>{actionHoldId.current?'The model temporarily paused one sensitive operation. A valid code approves one retry of this exact route; closing this prompt leaves the operation paused.':stepUpRequired?`Context changed. This session remains locked until a valid authenticator code refreshes its baseline. Dismissed prompts: ${stepUpCloseCount} of 3; the third dismissal revokes the session.`:'Enter the current six-digit code from your enrolled authenticator app. A successful check refreshes the observed session baseline.'}</p><form onSubmit={submitCode}><label htmlFor="challenge-code">Authenticator code</label><input id="challenge-code" className="code-input" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,6))} inputMode="numeric" pattern="[0-9]{6}" autoComplete="one-time-code" placeholder="000000" required autoFocus/><ErrorText error={error}/><button className="button button-primary full-button" disabled={busy||code.length!==6}>{busy?'Checking…':'Verify and continue'}</button></form></section></div>}
-    {paletteOpen&&<div className="palette-scrim" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setPaletteOpen(false);}}><section className="command-palette" role="dialog" aria-modal="true" aria-label="Navigate ContextLatch"><div className="palette-title">Go to a workspace page <kbd>ESC</kbd></div><input aria-label="Filter workspace pages" autoFocus placeholder="Type a page name…" onChange={event=>{const query=event.target.value.toLowerCase();document.querySelectorAll<HTMLButtonElement>('.palette-item').forEach(button=>{button.hidden=!button.dataset.label?.includes(query);});}}/><div className="palette-items">{([['overview','Overview'],['sessions','Sessions'],['evidence','Evidence & provenance'],['events','Event timeline'],['analytics','Analytics'],['agent','Incident response'],['policy','Risk policy'],['operations','Deployment readiness']] as [PageKey,string][]).map(([page,label])=><button className="palette-item" data-label={label.toLowerCase()} key={page} onClick={()=>{navigate(page);setPaletteOpen(false);}}>{icon(page)}<span>{label}</span><kbd>↵</kbd></button>)}</div></section></div>}
+    {paletteOpen&&<div className="palette-scrim" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setPaletteOpen(false);}}><section className="command-palette" role="dialog" aria-modal="true" aria-label="Navigate ContextLatch"><div className="palette-title">Go to a workspace page <kbd>ESC</kbd></div><input aria-label="Filter workspace pages" autoFocus placeholder="Type a page name…" onChange={event=>{const query=event.target.value.toLowerCase();document.querySelectorAll<HTMLButtonElement>('.palette-item').forEach(button=>{button.hidden=!button.dataset.label?.includes(query);});}}/><div className="palette-items">{([['overview','Overview'],['organization','Organization'],['sessions','Sessions'],['evidence','Evidence & provenance'],['events','Event timeline'],['policy','Risk policy']] as [PageKey,string][]).map(([page,label])=><button className="palette-item" data-label={label.toLowerCase()} key={page} onClick={()=>{navigate(page);setPaletteOpen(false);}}>{icon(page)}<span>{label}</span><kbd>↵</kbd></button>)}</div></section></div>}
   </div>;
 }
 
