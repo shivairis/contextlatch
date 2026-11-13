@@ -19,9 +19,16 @@ import secrets
 from typing import Any, Optional
 
 # Core adapters
-from .adapters.base import BaseSessionLockAdapter
-from .adapters.flask import FlaskSessionLock, SessionLock, ContextLatch
-from .adapters.fastapi import FastAPISessionLock
+try:
+    from .adapters.base import BaseSessionLockAdapter
+    from .adapters.flask import FlaskSessionLock, SessionLock, ContextLatch
+    from .adapters.fastapi import FastAPISessionLock
+except ImportError:
+    BaseSessionLockAdapter = None
+    FlaskSessionLock = None
+    SessionLock = None
+    ContextLatch = None
+    FastAPISessionLock = None
 
 # Core evidence & policy
 from .core.collector import EvidenceCollector
@@ -212,11 +219,11 @@ def load_or_create_local_secret_key(path: str, environment_variable: str) -> str
 
 __all__ = [
     # Primary Adapters
+    "BaseSessionLockAdapter",
+    "FlaskSessionLock",
     "SessionLock",
     "ContextLatch",
-    "FlaskSessionLock",
     "FastAPISessionLock",
-    "BaseSessionLockAdapter",
     # Storage
     "SQLiteSessionStore",
     "InMemorySessionStore",
