@@ -39,7 +39,7 @@ footer{margin:25px 0;color:#778a9a;font-size:11px;line-height:1.6}
 <header>
   <div class="header-row"><div><div class="label">CONTEXTLATCH / CONTROLLED SECURITY EXERCISE</div>
   <h1>Attack-path simulator</h1>
-  <p>Each run sends a synthetic context through the protected Session Lab host's actual ContextLatch middleware. The host enforces the decision on its own demo session and reports a signed, minimized event to the main console. No external target, real IP, real attack, or main-console account is involved.</p>
+  <p>Each run sends a synthetic context through the same deterministic policy and ML scorers used by the signed-in main console. The middleware evaluates it in an isolated test session. No external target, real IP, real attack, or live console-session change is involved.</p>
   </div><span class="live-indicator"><i></i> ISOLATED TEST MODE</span></div>
   <div class="header-actions">
     <a class="link-button primary" href="/">Return to main console <span aria-hidden="true">→</span></a>
@@ -49,8 +49,8 @@ footer{margin:25px 0;color:#778a9a;font-size:11px;line-height:1.6}
 <main>
   <section class="panel">
     <div class="label">PREBUILT CONTROL-PATH DEMOS</div>
-    <h2>Run a scenario against the protected Session Lab</h2>
-    <p class="note">Sign in to the Session Lab in another tab first. Its host fetches the active main-console policy, enforces the scenario on the demo session, and sends a signed decision event back to the console. This cannot invalidate your main-console sign-in or affect real portal users.</p>
+    <h2>Click a scenario to run it against the main console policy</h2>
+    <p class="note">These are controlled test cases, not real attacks. Enforcement applies to the isolated demo route only; it cannot invalidate your actual sign-in.</p>
     <div class="grid" id="presets">
       <button type="button" data-scenario="normal">Baseline / no drift <span>Run case ↗</span></button>
       <button type="button" data-scenario="browser_change">Browser family changes <span>Run case ↗</span></button>
@@ -89,7 +89,12 @@ footer{margin:25px 0;color:#778a9a;font-size:11px;line-height:1.6}
         <select id="lookup"><option value="not_used">Not required</option><option value="fresh">Fresh placeholder</option><option value="unavailable">Unavailable</option><option value="stale">Stale</option></select>
       </label></fieldset>
       <fieldset><legend>Protected action</legend>
-        <p class="note">Fixed host fixture: <code>POST /api/lab/action</code>. Sensitivity comes from the active console route policy.</p>
+        <label class="field">Sensitivity
+          <select id="sensitivity"><option>critical</option><option>high</option><option>normal</option><option>low</option></select>
+        </label>
+        <label class="field">HTTP method
+          <select id="method"><option>POST</option><option>PUT</option><option>DELETE</option><option>GET</option></select>
+        </label>
         <button type="button" class="primary" id="runCustom">Run controlled scenario <span>→</span></button>
       </fieldset>
     </div>
@@ -105,25 +110,25 @@ footer{margin:25px 0;color:#778a9a;font-size:11px;line-height:1.6}
     <p class="note">These values are returned by the middleware evaluation. IP values remain masked; the fixture is synthetic.</p>
     <div class="table-wrap"><table><thead><tr><th>Signal</th><th>Baseline</th><th>Simulated value</th><th>Drift</th><th>Evidence</th></tr></thead><tbody id="evidence"></tbody></table></div>
     <h3>Model outputs from the main console</h3><div class="meta" id="models"></div>
-    <h3>Recent Session Lab host decisions</h3><div class="history-list" id="history"><div class="history-empty">Loading host decision history…</div></div>
-    <div class="links"><a class="link-button primary" href="/partner-events">View signed host events in the main console <span>→</span></a><a class="link-button" href="/model">Inspect model output and run history <span>→</span></a></div>
+    <h3>Recent runs for this signed-in account</h3><div class="history-list" id="history"><div class="history-empty">Loading controlled run history…</div></div>
+    <div class="links"><a class="link-button primary" href="/">See enforcement on the main overview <span>→</span></a><a class="link-button" href="/model">Inspect model output and run history <span>→</span></a></div>
   </section>
   <footer>ContextLatch · Controlled scenario runner · Synthetic scenarios only</footer>
 </main>
 <script nonce="__CSP_NONCE__">
 const presets={
-  normal:{},
-  browser_change:{changed_signals:["browser"]},
-  http_transport:{changed_signals:["transport"]},
-  network_change:{changed_signals:["ip"],ip_evidence:"unvalidated"},
-  validated_proxy:{changed_signals:["ip"],ip_evidence:"validated"},
-  missing_evidence:{missing_signals:["browser"]},
-  stale_evidence:{stale_signals:["ip"]},
-  lookup_unavailable:{country_lookup:"unavailable"},
-  lookup_stale:{country_lookup:"stale"},
-  weak_signal_revoke:{changed_signals:["ip","browser","transport"],ip_evidence:"unvalidated"},
-  revoke_threshold:{changed_signals:["ip","browser","transport"],ip_evidence:"validated"},
-  forwarded_spoof:{}
+  normal:{sensitivity:"normal",method:"GET"},
+  browser_change:{changed_signals:["browser"],sensitivity:"high",method:"POST"},
+  http_transport:{changed_signals:["transport"],sensitivity:"high",method:"POST"},
+  network_change:{changed_signals:["ip"],ip_evidence:"unvalidated",sensitivity:"high",method:"POST"},
+  validated_proxy:{changed_signals:["ip"],ip_evidence:"validated",sensitivity:"high",method:"POST"},
+  missing_evidence:{missing_signals:["browser"],sensitivity:"critical",method:"POST"},
+  stale_evidence:{stale_signals:["ip"],sensitivity:"critical",method:"POST"},
+  lookup_unavailable:{country_lookup:"unavailable",sensitivity:"critical",method:"POST"},
+  lookup_stale:{country_lookup:"stale",sensitivity:"critical",method:"POST"},
+  weak_signal_revoke:{changed_signals:["ip","browser","transport"],ip_evidence:"unvalidated",sensitivity:"high",method:"POST"},
+  revoke_threshold:{changed_signals:["ip","browser","transport"],ip_evidence:"validated",sensitivity:"high",method:"POST"},
+  forwarded_spoof:{sensitivity:"normal",method:"GET"}
 };
 const result=document.getElementById("result");
 const buttons=[...document.querySelectorAll("button[data-scenario]")];
@@ -131,59 +136,45 @@ let runHistory=[];
 function cell(value){const node=document.createElement("td");node.textContent=value==null?"—":String(value);return node}
 function card(label,value){const box=document.createElement("div");const title=document.createElement("b");title.textContent=label;box.append(title,document.createTextNode(String(value)));return box}
 function showFailure(message){result.classList.add("visible");document.getElementById("title").textContent="Scenario could not run";document.getElementById("summary").replaceChildren(card("REQUEST ERROR",message));document.getElementById("evidence").replaceChildren();document.getElementById("models").replaceChildren();result.scrollIntoView({behavior:"smooth"})}
-function renderHistory(runs){runHistory=runs.slice(0,10);const host=document.getElementById("history");host.replaceChildren();if(!runHistory.length){const empty=document.createElement("div");empty.className="history-empty";empty.textContent="No host decisions yet. Sign in to the Session Lab demo account and run a scenario.";host.append(empty);return}for(const run of runHistory){const row=document.createElement("div");row.className="history-item";const name=document.createElement("span");name.textContent=run.title||run.route||"Session Lab decision";const time=document.createElement("small");time.textContent=run.created_at?new Date(Number(run.created_at)*1000).toLocaleString():"";name.append(time);const decision=document.createElement("strong");decision.textContent=run.decision||"—";const status=document.createElement("span");status.textContent=run.http_status==null?(run.delivered?"Reported to main console":"Event pending"):`HTTP ${run.http_status}`;const route=document.createElement("span");route.textContent=run.route_ran===true?"Protected route ran":run.route_ran===false?"Protected route blocked":(run.changed_signals||[]).join(", ")||"No context drift";row.append(name,decision,status,route);host.append(row)}}
-async function loadHistory(){try{const response=await fetch("/session-lab/api/lab/status",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});const payload=await response.json();if(!response.ok)throw new Error(typeof payload.detail==="string"?payload.detail:"Could not load host decision history.");renderHistory(payload.authenticated?payload.recent_decisions||[]:[])}catch(error){renderHistory([])}}
-async function csrfToken(){const response=await fetch("/api/demo/attack-scenarios",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});const payload=await response.json();if(!response.ok)throw new Error(typeof payload.detail==="string"?payload.detail:"Could not read the main-console session.");if(!payload.csrf_token)throw new Error("Sign in to the main ContextLatch console to request model readouts.");return payload.csrf_token}
+function renderHistory(runs){runHistory=runs.slice(0,10);const host=document.getElementById("history");host.replaceChildren();if(!runHistory.length){const empty=document.createElement("div");empty.className="history-empty";empty.textContent="No runs yet. Run a preset or custom scenario to create the first result.";host.append(empty);return}for(const run of runHistory){const row=document.createElement("div");row.className="history-item";const name=document.createElement("span");name.textContent=run.title||run.scenario||"Controlled scenario";const time=document.createElement("small");time.textContent=run.created_at?new Date(Number(run.created_at)*1000).toLocaleString():"";name.append(time);const decision=document.createElement("strong");decision.textContent=`${run.decision||"—"} → ${run.enforcement||run.decision||"—"}`;const status=document.createElement("span");status.textContent=`HTTP ${run.http_status??"—"}`;const route=document.createElement("span");route.textContent=run.route_ran===true?"Fixture route ran":"Fixture route blocked";row.append(name,decision,status,route);host.append(row)}}
+async function loadHistory(){try{const response=await fetch("/api/demo/attack-scenarios",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});const payload=await response.json();if(!response.ok)throw new Error(typeof payload.detail==="string"?payload.detail:"Could not load run history.");renderHistory(payload.runs||[]);return payload.csrf_token}catch(error){renderHistory([]);throw error}}
+async function csrfToken(){const token=await loadHistory();if(!token)throw new Error("Sign in to the main ContextLatch console first.");return token}
 async function runScenario(scenario,overrides={}){
-  if(scenario==="revoke_threshold"&&!window.confirm("This scenario can revoke only your authenticated Session Lab demo session. It does not affect the main console account or real portal users. Continue?"))return;
   buttons.forEach(button=>button.disabled=true);
   const custom=document.getElementById("runCustom");custom.disabled=true;
   result.classList.add("visible");result.setAttribute("aria-busy","true");document.getElementById("title").textContent="Running synthetic request…";
-  document.getElementById("summary").replaceChildren(card("STATUS","Sending a controlled request through the protected Session Lab host middleware."));
+  document.getElementById("summary").replaceChildren(card("STATUS","Sending controlled inputs through the main console's shared policy and model scorers."));
   try{
+    const csrf=await csrfToken();
     const payload={scenario,...(presets[scenario]||{}),...overrides};
-    const hostStatusResponse=await fetch("/session-lab/api/lab/status",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
-    const hostStatus=await hostStatusResponse.json();
-    if(!hostStatusResponse.ok)throw new Error(typeof hostStatus.detail==="string"?hostStatus.detail:"Could not check the protected Session Lab.");
-    if(!hostStatus.authenticated)throw new Error("Sign in to the protected Session Lab first. Open it in another tab, authenticate its demo account, then return here.");
-    const hostResponse=await fetch("/session-lab/api/lab/scenario",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRF-Token":hostStatus.csrf_token},body:JSON.stringify({...payload,csrf_token:hostStatus.csrf_token})});
-    const data=await hostResponse.json();if(!hostResponse.ok)throw new Error(typeof data.detail==="string"?data.detail:"The protected host rejected this controlled scenario.");
-    let modelReadout=null;
-    try{
-      const consoleCsrf=await csrfToken();
-      const modelResponse=await fetch("/api/demo/attack-scenarios",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRF-Token":consoleCsrf},body:JSON.stringify({...payload,method:"POST",score_only:true})});
-      const modelPayload=await modelResponse.json();
-      if(modelResponse.ok)modelReadout=modelPayload;
-    }catch(_error){modelReadout=null}
-    document.getElementById("title").textContent=`${data.decision} · ${data.title}`;
+    const response=await fetch("/api/demo/attack-scenarios",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(payload)});
+    const data=await response.json();if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"The main console rejected this scenario.");
+    document.getElementById("title").textContent=`${data.enforcement} · ${data.title}`;
     document.getElementById("summary").replaceChildren(
-      card("HOST POLICY DECISION",data.decision),card("HOST ENFORCEMENT",data.enforced_by_host_middleware?"ENFORCED":"NOT ENFORCED"),
-      card("PROTECTED HOST RESULT",`HTTP ${data.http_status}`),card("PROTECTED ROUTE",data.route_ran?"RAN":"BLOCKED"),
-      card("DRIFT SCORE",Number(data.score).toFixed(2)),
+      card("POLICY DECISION",data.decision),card("ENFORCEMENT",data.enforcement),
+      card("SIMULATED HTTP",data.http_status),card("PROTECTED ROUTE",data.route_ran?"RAN":"BLOCKED"),
+      card("DRIFT SCORE",Number(data.policy_score).toFixed(2)),
       card("CHANGED SIGNALS",(data.changed_signals||[]).join(", ")||"None"),
-      card("HOST SESSION",data.session_revoked?"REVOKED":data.step_up_pending?"STEP-UP PENDING":"ACTIVE"),
       card("REASONS",(data.reason_codes||[]).join(", ")||"No escalation reason")
     );
     document.getElementById("warning").textContent=data.warning;
     const evidence=document.getElementById("evidence");evidence.replaceChildren();
     for(const item of data.signal_deltas||[]){const row=document.createElement("tr");const drift=cell(item.changed?"CHANGED":"MATCH");drift.className=item.changed?"delta-changed":"delta-match";for(const value of [item.name,item.before,item.after,drift,`${item.source||"unknown"} · ${item.freshness||"unknown"} · weight ${(Number(item.weight||0)*100).toFixed(0)}%`]){if(value===drift)row.append(value);else row.append(cell(value))}evidence.append(row)}
     if(!evidence.children.length){const row=document.createElement("tr");const empty=cell("No configured signals were available for comparison.");empty.colSpan=5;row.append(empty);evidence.append(row)}
-    const live=modelReadout?.live_model||{},dataset=data.dataset_model||modelReadout?.dataset_model||{};
+    const live=data.live_model||{},dataset=data.dataset_model||{};
     const liveRanks=live.detector_percentiles||{};
     const newContext=dataset.new_context||{};
     const changedFeatures=Object.entries(newContext).map(([name,value])=>`${name.replaceAll("_"," ")}: ${value===true?"new":value===false?"known":value==null?"unknown":String(value)}`).join(" · ")||"Feature explanation unavailable";
     document.getElementById("models").replaceChildren(
-      card("MAIN-CONSOLE IF + LOF",live.percentile==null?`${live.status||"not scored"} · ${live.sample_count||0}/${live.minimum_samples||"—"} profile samples`:`${Number(live.percentile).toFixed(1)}th percentile · ${live.anomalous?"flagged for review":"not flagged"}`),
+      card("LIVE IF + LOF",live.percentile==null?`${live.status||"not scored"} · ${live.sample_count||0}/${live.minimum_samples||"—"} profile samples`:`${Number(live.percentile).toFixed(1)}th percentile · ${live.anomalous?"flagged for review":"not flagged"}`),
       card("ISOLATION FOREST",liveRanks.isolation_forest==null?"not scored":`${Number(liveRanks.isolation_forest).toFixed(1)}th percentile`),
       card("LOCAL OUTLIER FACTOR",liveRanks.local_outlier_factor==null?"not scored":`${Number(liveRanks.local_outlier_factor).toFixed(1)}th percentile`),
-      card("SESSION LAB IAM-UEBA",dataset.score==null?`${dataset.status||"unavailable"}`:`${(Number(dataset.score)*100).toFixed(1)} / 100 · ${dataset.reference_threshold_exceeded?"reference crossed":"below reference"}`),
+      card("IAM-UEBA PROXY MODEL",dataset.score==null?`${dataset.status||"unavailable"}`:`${(Number(dataset.score)*100).toFixed(1)} / 100 · ${dataset.reference_threshold_exceeded?"reference crossed":"below reference"}`),
       card("IAM-UEBA CONTEXT FEATURES",changedFeatures),
-      card("MODEL AUTHORITY","Advisory only · policy enforces"),
-      card("TRAINING DATA", "Synthetic input scored only; never added to training")
+      card("MODEL ACTION GUARD",data.model_hold?"Sensitive-write hold simulated":"No model-triggered hold"),
+      card("TRAINING DATA", "Scenario input scored only; not added to model observations")
     );
-    renderHistory([{...data,enforcement:data.decision,created_at:Date.now()/1000},...runHistory.filter(run=>run.scenario!==data.scenario)]);
-    if(data.step_up_pending)document.getElementById("warning").textContent+=" Complete the pending verification in the Session Lab before running another protected scenario.";
-    if(data.session_revoked)document.getElementById("warning").textContent+=" Reopen the Session Lab and sign in again to continue.";
+    renderHistory([data,...runHistory.filter(run=>run.run_id!==data.run_id)]);
     result.scrollIntoView({behavior:"smooth"});
   }catch(error){showFailure(error.message||"Unexpected request error.")}
   finally{result.removeAttribute("aria-busy");buttons.forEach(button=>button.disabled=false);custom.disabled=false}
@@ -193,13 +184,13 @@ document.getElementById("runCustom").addEventListener("click",()=>{
   const changed=[...document.querySelectorAll('input[name="changed"]:checked')].map(item=>item.value);
   const missing=[...document.querySelectorAll('input[name="missing"]:checked')].map(item=>item.value);
   const stale=[...document.querySelectorAll('input[name="stale"]:checked')].map(item=>item.value);
-  void runScenario("custom",{changed_signals:changed,missing_signals:missing,stale_signals:stale,ip_evidence:document.getElementById("ipEvidence").value,country_lookup:document.getElementById("lookup").value});
+  void runScenario("custom",{changed_signals:changed,missing_signals:missing,stale_signals:stale,ip_evidence:document.getElementById("ipEvidence").value,country_lookup:document.getElementById("lookup").value,sensitivity:document.getElementById("sensitivity").value,method:document.getElementById("method").value});
 });
 document.querySelectorAll('input[name="changed"],input[name="missing"],input[name="stale"]').forEach(input=>input.addEventListener("change",()=>{
   const groups=["changed","missing","stale"];
   for(const name of groups){const conflicts=groups.filter(other=>other!==name);document.querySelectorAll(`input[name="${name}"]`).forEach(control=>{control.disabled=conflicts.some(other=>document.querySelector(`input[name="${other}"][value="${control.value}"]:checked`))})}
 }));
-void loadHistory();
+void loadHistory().catch(error=>showFailure(error.message||"Sign in to the main console before running a connected simulation."));
 </script>
 </body>
 </html>

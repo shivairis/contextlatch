@@ -9,7 +9,6 @@ console's Partner app events page.
 
 import asyncio
 import base64
-import binascii
 import hashlib
 import hmac
 import json
@@ -48,7 +47,6 @@ from webauthn.helpers.structs import (
 from contextlatch import ContextLatchMiddleware, SessionContextGate
 from contextlatch_core.integration import observe_request_evidence
 from contextlatch_core.partner_telemetry import partner_control_signature, partner_secret
-from attack_lab.app import run_configured_scenario
 from backend.iam_ueba_live import IAMUEBALiveScorer
 
 
@@ -89,23 +87,10 @@ if not COOKIE_KEY:
     COOKIE_KEY = _private_secret(COOKIE_KEY_PATH, lambda: secrets.token_urlsafe(48))
 if len(COOKIE_KEY) < 32:
     raise RuntimeError("The stored session-lab cookie signing key is invalid.")
-CONFIGURED_TOTP_SECRET = os.environ.get("CONTEXTLATCH_LAB_TOTP_SECRET", "").strip()
-if CONFIGURED_TOTP_SECRET:
-    try:
-        decoded_totp_secret = base64.b32decode(
-            CONFIGURED_TOTP_SECRET + "=" * (-len(CONFIGURED_TOTP_SECRET) % 8),
-            casefold=True,
-        )
-    except (binascii.Error, ValueError) as error:
-        raise RuntimeError("CONTEXTLATCH_LAB_TOTP_SECRET must be a Base32 seed.") from error
-    if len(decoded_totp_secret) < 20:
-        raise RuntimeError("CONTEXTLATCH_LAB_TOTP_SECRET must contain at least 160 bits.")
-    TOTP_SECRET = CONFIGURED_TOTP_SECRET.upper().rstrip("=")
-else:
-    TOTP_SECRET = _private_secret(
-        TOTP_SECRET_PATH,
-        lambda: base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("="),
-    )
+TOTP_SECRET = _private_secret(
+    TOTP_SECRET_PATH,
+    lambda: base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("="),
+)
 DATABASE.parent.mkdir(parents=True, exist_ok=True)
 
 
@@ -380,9 +365,7 @@ class LabGate:
         return decision
 
 
-def _route_name(path, scenario=None):
-    if path == "/api/lab/action" and scenario:
-        return "attacklab." + scenario
+def _route_name(path):
     return "session.check" if path == "/api/lab/check" else "workspace.open"
 
 
@@ -481,10 +464,7 @@ async def _report_decision(request, host_session, decision):
                VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 event_id,
-                _route_name(
-                    _app_path(request),
-                    request.headers.get("x-contextlatch-lab-scenario"),
-                ),
+                _route_name(_app_path(request)),
                 decision.get("decision", "RESTRICT"),
                 float(decision.get("score", 0.0)),
                 json.dumps(changed, separators=(",", ":")),
@@ -605,7 +585,6 @@ app.add_middleware(
     excluded_paths=(
         "/api/config", "/api/status", "/api/login", "/api/step-up",
         "/api/step-up/dismiss", "/api/logout", "/api/lab/status",
-        "/api/lab/scenario",
     ),
 )
 app.add_middleware(
@@ -629,18 +608,6 @@ class StepUpBody(BaseModel):
 
 
 class LabActionBody(BaseModel):
-    csrf_token: str = Field(min_length=32, max_length=128)
-
-
-class LabScenarioBody(BaseModel):
-    scenario: str = Field(min_length=1, max_length=40, pattern=r"^[a-z0-9_]+$")
-    changed_signals: list[str] = Field(default_factory=list, max_length=5)
-    missing_signals: list[str] = Field(default_factory=list, max_length=5)
-    stale_signals: list[str] = Field(default_factory=list, max_length=5)
-    ip_evidence: str = Field(default="unvalidated", pattern=r"^(validated|unvalidated)$")
-    country_lookup: str = Field(
-        default="not_used", pattern=r"^(not_used|fresh|unavailable|stale)$"
-    )
     csrf_token: str = Field(min_length=32, max_length=128)
 
 
@@ -1103,155 +1070,6 @@ def protected_workspace_action(body: LabActionBody, request: Request):
         "performed_at": performed_at,
         "message": "The protected host route ran and wrote this action to the lab's local audit database.",
         "decision": decision,
-    }
-
-
-@app.post("/api/lab/scenario")
-async def run_protected_host_scenario(body: LabScenarioBody, request: Request):
-    scenario_titles = {
-        "normal": "No context change",
-        "browser_change": "Browser-family change",
-        "http_transport": "Transport change",
-        "network_change": "Untrusted synthetic IP change",
-        "validated_proxy": "Validated synthetic proxy-IP change",
-        "missing_evidence": "Missing required evidence",
-        "stale_evidence": "Stale required evidence",
-        "lookup_unavailable": "Required lookup unavailable",
-        "lookup_stale": "Required lookup stale",
-        "weak_signal_revoke": "Weak signals at revoke threshold",
-        "revoke_threshold": "Validated changes above revoke threshold",
-        "forwarded_spoof": "Untrusted forwarded-IP attempt",
-        "custom": "Custom controlled host scenario",
-    }
-    if body.scenario not in scenario_titles:
-        raise HTTPException(status_code=422, detail="Choose a supported controlled scenario.")
-
-    record = _require_host_session(request)
-    _check_csrf(request, body.csrf_token)
-    if record.get("_lab_step_up_pending"):
-        raise HTTPException(
-            status_code=409,
-            detail="Complete the pending Session Lab verification before another scenario.",
-        )
-    try:
-        policy = await asyncio.to_thread(policy_bridge.get, True)
-    except PolicyBridgeError as error:
-        raise HTTPException(
-            status_code=503,
-            detail="The main console policy is unavailable; no host scenario was run.",
-        ) from error
-
-    record["_contextlatch_console_policy"] = policy
-    context_state = record.get("_contextlatch", {})
-    baseline = context_state.get("baseline", {})
-    baseline_evidence = context_state.get("evidence", [])
-    route_rules = [
-        rule for rule in policy.get("route_rules", [])
-        if rule.get("method") in {"*", "POST"}
-        and (
-            rule.get("path_prefix") == "/"
-            or "/api/lab/action".startswith(rule.get("path_prefix", "/").rstrip("/") + "/")
-            or rule.get("path_prefix") == "/api/lab/action"
-        )
-    ]
-    sensitivity_rank = {"low": 0, "normal": 1, "high": 2, "critical": 3}
-    sensitivity = "high"
-    if route_rules:
-        selected = max(
-            route_rules,
-            key=lambda rule: (
-                len(rule.get("path_prefix", "")),
-                sensitivity_rank.get(rule.get("sensitivity"), 1),
-            ),
-        ).get("sensitivity", "high")
-        if sensitivity_rank.get(selected, 1) > sensitivity_rank[sensitivity]:
-            sensitivity = selected
-
-    async def report_decision(lab_request, host_session, decision):
-        await _report_decision(lab_request, host_session, decision)
-        request.state.contextlatch_event_id = getattr(
-            lab_request.state, "contextlatch_event_id", None
-        )
-
-    async def revoke_demo_session(host_session, _lab_request):
-        with _connect() as database:
-            database.execute(
-                "UPDATE lab_sessions SET revoked=1 WHERE sid_hash=?",
-                (host_session["id"],),
-            )
-
-    try:
-        simulated = await run_configured_scenario(
-            baseline=baseline,
-            baseline_evidence=baseline_evidence,
-            weights=policy["weights"],
-            allow_below=policy["allow_below"],
-            step_up_below=policy["step_up_below"],
-            changed_signals=body.changed_signals,
-            missing_signals=body.missing_signals,
-            stale_signals=body.stale_signals,
-            ip_evidence=body.ip_evidence,
-            country_lookup=body.country_lookup,
-            sensitivity=sensitivity,
-            method="POST",
-            forwarded_attempt=body.scenario == "forwarded_spoof",
-            session_record=record,
-            on_decision_callback=report_decision,
-            on_revoke=revoke_demo_session,
-            scenario_name=body.scenario,
-        )
-    except ValueError as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
-
-    decision_id = getattr(request.state, "contextlatch_event_id", None)
-    if simulated["route_ran"]:
-        with _connect() as database:
-            database.execute(
-                """INSERT INTO lab_actions
-                   (action_id,sid_hash,action,decision_event_id,created_at)
-                   VALUES(?,?,?,?,?)""",
-                (
-                    uuid.uuid4().hex[:12].upper(),
-                    record["id"],
-                    "Attack Lab: " + scenario_titles[body.scenario],
-                    decision_id or "",
-                    time.time(),
-                ),
-            )
-
-    middleware_decision = (
-        simulated.get("middleware_decision")
-        if simulated.get("middleware_decision")
-        else {}
-    )
-    return {
-        "scenario": body.scenario,
-        "title": scenario_titles[body.scenario],
-        "enforced_by_host_middleware": True,
-        "host_scope": "Session Lab demo account only",
-        "decision": simulated["decision"],
-        "http_status": simulated["http_status"],
-        "route_ran": simulated["route_ran"],
-        "session_revoked": simulated["fixture_session_revoked"],
-        "step_up_pending": simulated["decision"] == "STEP_UP",
-        "score": simulated["score"],
-        "reason_codes": simulated["reason_codes"],
-        "changed_signals": simulated["changed_signals"],
-        "signal_deltas": simulated["signal_deltas"],
-        "sensitivity": sensitivity,
-        "method": "POST",
-        "path": "/api/lab/action",
-        "dataset_model": middleware_decision.get("dataset_model"),
-        "model_boundary": (
-            "The host IAM-UEBA score is for a session-mismatch proxy label, "
-            "not attack probability. It does not independently authorize or revoke."
-        ),
-        "main_console_event_reported": bool(decision_id),
-        "warning": (
-            "This request was enforced against the authenticated Session Lab demo "
-            "session. A step-up blocks its next protected action; REVOKE ends only "
-            "this demo session. The main console account and real portal users are untouched."
-        ),
     }
 
 

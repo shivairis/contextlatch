@@ -1174,7 +1174,6 @@ class ControlledAttackScenarioBody(BaseModel):
     country_lookup: str = Field(default="not_used", pattern=r"^(not_used|fresh|unavailable|stale)$")
     sensitivity: str = Field(default="critical", pattern=r"^(low|normal|high|critical)$")
     method: str = Field(default="POST", pattern=r"^(GET|POST|PUT|DELETE)$")
-    score_only: bool = False
 
 
 def _sid_hash(sid):
@@ -3335,16 +3334,6 @@ async def run_main_console_attack_scenario(
             "console session, and it does not prove a real attack or model detection."
         ),
     }
-    if body.score_only:
-        return {
-            "scenario": body.scenario,
-            "live_model": live_model,
-            "dataset_model": dataset_model,
-            "controlled_test_data": True,
-            "training_data_changed": False,
-            "actual_session_unchanged": True,
-            "warning": "Score-only model readout. Authorization is enforced by the protected host's middleware decision.",
-        }
     with _connect() as db:
         db.execute(
             "INSERT INTO cl_attack_lab_runs(run_id,tenant_id,account,created_at,payload) VALUES(?,?,?,?,?)",
