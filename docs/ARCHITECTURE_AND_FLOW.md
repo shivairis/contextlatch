@@ -9,6 +9,7 @@ flowchart LR
       API <--> DB[("SQLite sessions, evidence, events, policy, ML observations")]
       API --> SessionLab["Mounted protected-app demo · /session-lab/"]
       API --> AttackLab["Mounted controlled scenario lab · /attack-lab/"]
+        AttackLab -. "authenticated synthetic case" .-> Middleware
     end
 
     subgraph Host["Protected demo host · same service/origin"]
@@ -27,8 +28,6 @@ flowchart LR
     subgraph OtherHosts["Integration examples in source"]
       FastAPI["FastAPI / Starlette adapter"]
       Flask["Flask WSGI adapter"]
-      AttackLab["Controlled attack lab"]
-      AttackLab --> FastAPI
     end
 ```
 
@@ -43,19 +42,22 @@ values, raw User-Agent strings, or workspace content. If policy cannot be
 verified, protected host routes fail closed.
 
 The dashboard is not required by the reusable middleware at runtime: another
-host can supply its own policy and persistence callbacks. The scenario lab at
-`/attack-lab/` submits synthetic controls to an authenticated console API. The
-API reads that tenant's active policy, sends the input through the shared
-middleware in an isolated fixture session, and scores the same context with
-the console's live IF+LOF and IAM-UEBA scorers. Run results are stored in a
-separate bounded table, not operational middleware events or model-training
-observations, and are exposed on Overview and the model page. Even a simulated
-`REVOKE` or model hold cannot modify the real console session. Inputs such as
-the TEST-NET IP, proxy validation, and placeholder lookup are controlled
-fixtures, not live network/proxy checks or evidence of real attacks. The lab
-is not a live attack feed. The Flask adapter remains an integration example
-in source. The live IF+LOF detector belongs only to the console app's
-authorization flow; it is not part of the reusable adapter package.
+host can supply its own policy and persistence callbacks. To exercise host
+enforcement, `/attack-lab/` requires an authenticated Session Lab demo
+session. It submits a controlled synthetic request through the host's
+ContextLatch middleware with the session's saved baseline and active signed
+console policy. The host enforces `ALLOW`, `STEP_UP`, and `REVOKE` on that demo
+session and reports the decision through its signed telemetry pipeline; the
+main console displays it on **Host app events**. The protected host session
+and action store remain separate from the console account and real portal
+users. An optional score-only call asks the console's live IF+LOF and IAM-UEBA
+scorers for a readout; it does not persist an attack run or alter training
+data, and the model does not authorize the request. Inputs such as the TEST-NET
+IP, proxy validation, and placeholder lookup are controlled fixtures, not
+live network/proxy checks or evidence of real attacks. The lab is not a live
+attack feed. The Flask adapter remains an integration example in source. The
+live IF+LOF detector belongs only to the console app's authorization flow; it
+is not part of the reusable adapter package.
 
 ## One protected request
 
