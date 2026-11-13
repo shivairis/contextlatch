@@ -1,9 +1,102 @@
 import unittest
 
-from attack_lab.app import run_scenario
+from attack_lab.app import run_configured_scenario, run_scenario
+from contextlatch_core.evidence import evidence_from_context
 
 
 class AttackLabTests(unittest.IsolatedAsyncioTestCase):
+    async def test_configured_synthetic_requests_use_shared_middleware(self):
+        baseline = {
+            "ip": "198.51.100.25",
+            "browser": "Chrome",
+            "operating_system": "macOS",
+            "transport": "HTTPS",
+            "client_sensor": {"controlled_demo": "stable"},
+        }
+        weights = {
+            "ip": 0.40,
+            "browser": 0.30,
+            "operating_system": 0.10,
+            "transport": 0.10,
+            "client_sensor": 0.10,
+        }
+        defaults = {
+            "baseline": baseline,
+            "baseline_evidence": evidence_from_context(baseline),
+            "weights": weights,
+            "allow_below": 0.30,
+            "step_up_below": 0.70,
+            "missing_signals": [],
+            "stale_signals": [],
+            "ip_evidence": "unvalidated",
+            "country_lookup": "not_used",
+            "sensitivity": "high",
+            "method": "POST",
+        }
+
+        weak = await run_configured_scenario(
+            **defaults,
+            changed_signals=["ip", "browser", "transport"],
+        )
+        self.assertEqual(weak["decision"], "STEP_UP")
+        self.assertEqual(weak["http_status"], 428)
+        self.assertFalse(weak["route_ran"])
+        self.assertFalse(weak["fixture_session_revoked"])
+
+        validated = await run_configured_scenario(
+            **{**defaults, "ip_evidence": "validated"},
+            changed_signals=["ip", "browser", "transport"],
+        )
+        self.assertEqual(validated["decision"], "REVOKE")
+        self.assertEqual(validated["http_status"], 401)
+        self.assertFalse(validated["route_ran"])
+        self.assertTrue(validated["fixture_session_revoked"])
+        self.assertEqual(set(validated["changed_signals"]), {"ip", "browser", "transport"})
+        self.assertIn("Firefox", validated["simulated_context"]["user_agent"])
+        self.assertEqual(validated["simulated_context"]["tls_channel"], "HTTP")
+
+    async def test_custom_signal_quality_and_forwarded_header_scenarios(self):
+        baseline = {
+            "ip": "198.51.100.25",
+            "browser": "Chrome",
+            "operating_system": "macOS",
+            "transport": "HTTPS",
+            "client_sensor": {"controlled_demo": "stable"},
+        }
+        weights = {
+            "ip": 0.40,
+            "browser": 0.30,
+            "operating_system": 0.10,
+            "transport": 0.10,
+            "client_sensor": 0.10,
+        }
+        common = {
+            "baseline": baseline,
+            "baseline_evidence": evidence_from_context(baseline),
+            "weights": weights,
+            "allow_below": 0.30,
+            "step_up_below": 0.70,
+            "changed_signals": [],
+            "missing_signals": ["browser"],
+            "stale_signals": [],
+            "ip_evidence": "unvalidated",
+            "country_lookup": "not_used",
+            "sensitivity": "critical",
+            "method": "DELETE",
+        }
+        missing = await run_configured_scenario(**common)
+        self.assertEqual(missing["decision"], "RESTRICT")
+        self.assertEqual(missing["http_status"], 403)
+        self.assertFalse(missing["route_ran"])
+
+        spoof = await run_configured_scenario(
+            **{**common, "missing_signals": [], "sensitivity": "normal", "method": "GET"},
+            forwarded_attempt=True,
+        )
+        self.assertEqual(spoof["decision"], "ALLOW")
+        self.assertTrue(spoof["route_ran"])
+        self.assertEqual(spoof["forwarded_header_handling"], "ignored by default")
+
     async def test_local_controlled_scenarios_enforce_real_middleware(self):
         expected = {
             "normal": ("ALLOW", 200, True),

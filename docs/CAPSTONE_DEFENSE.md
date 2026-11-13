@@ -120,10 +120,15 @@ code challenge. Do not reuse the local credentials or secret.
    **Host app events** to see the signed decision summaries returned by the
    connected host. This changes a client-asserted signal; it is not proof of
    an attack or a physical-device change.
-9. **Show the attack lab.** Open `/attack-lab/` within the main product. Each
-   action sends a real local HTTP request through
-   the shared middleware and shows its observed decision. These are controlled
-   demonstrations, not live attacks or measured detection rates.
+9. **Show the connected attack lab.** Sign in to the main console and open
+   `/attack-lab/`. Run a preset or vary synthetic signals, evidence quality,
+   sensitivity, and method. The response shows the active main-console policy
+   decision, middleware enforcement, and both model outputs; the same run is
+   also visible on Overview and the model page. The middleware evaluates an
+   isolated fixture session, so even a displayed simulated `REVOKE` leaves
+   the real console session active. Runs are not operational audit events or
+   model training data. The TEST-NET address and evidence labels are controlled
+   fixtures, not a real proxy check, live attack, or measured detection result.
 10. **Show the research comparison.** Open **Research evaluation** in the
     console. The 14 fixed-weight versus evidence-aware cases are hand-authored
     policy tests, not independent ground truth or a security-effectiveness
