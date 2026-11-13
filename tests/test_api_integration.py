@@ -255,6 +255,65 @@ class FastApiIntegrationTests(unittest.TestCase):
         self.assertEqual(dashboard["session_status"], "active")
         self.assertFalse(dashboard["result"]["signals"][1]["changed"])
 
+        attack_lab_config = json.loads(self.request("/api/demo/attack-scenarios")[2])
+        self.assertTrue(attack_lab_config["csrf_token"])
+        weak_attack_status, _, weak_attack_body = self.request(
+            "/api/demo/attack-scenarios",
+            method="POST",
+            payload={
+                "scenario": "weak_signal_revoke",
+                "changed_signals": ["ip", "browser", "transport"],
+                "ip_evidence": "unvalidated",
+                "sensitivity": "high",
+                "method": "POST",
+            },
+            headers={"X-CSRF-Token": csrf},
+        )
+        self.assertEqual(weak_attack_status, 200, weak_attack_body)
+        weak_attack = json.loads(weak_attack_body)
+        self.assertEqual(weak_attack["decision"], "STEP_UP")
+        self.assertEqual(weak_attack["enforcement"], "STEP_UP")
+        self.assertTrue(weak_attack["actual_session_unchanged"])
+        self.assertEqual(weak_attack["dataset_model"]["status"], "scored")
+        self.assertEqual(weak_attack["live_model"]["status"], "learning")
+        self.assertTrue(
+            all(
+                item["value"] == "redacted"
+                for item in weak_attack["evidence"]
+                if item["name"] == "ip"
+            )
+        )
+
+        strong_attack_status, _, strong_attack_body = self.request(
+            "/api/demo/attack-scenarios",
+            method="POST",
+            payload={
+                "scenario": "revoke_threshold",
+                "changed_signals": ["ip", "browser", "transport"],
+                "ip_evidence": "validated",
+                "sensitivity": "high",
+                "method": "POST",
+            },
+            headers={"X-CSRF-Token": csrf},
+        )
+        self.assertEqual(strong_attack_status, 200, strong_attack_body)
+        strong_attack = json.loads(strong_attack_body)
+        self.assertEqual(strong_attack["decision"], "REVOKE")
+        self.assertEqual(strong_attack["http_status"], 401)
+        self.assertFalse(strong_attack["route_ran"])
+        self.assertTrue(strong_attack["actual_session_unchanged"])
+
+        # A simulated revoke is scoped to the isolated lab fixture; the actual
+        # signed-in console session remains usable and receives no step-up flag.
+        status, _, body = self.request("/api/session/check")
+        self.assertEqual(status, 200, body)
+        self.assertEqual(json.loads(body)["session_status"], "active")
+        status, _, body = self.request("/api/demo/attack-scenarios")
+        self.assertEqual(status, 200)
+        run_history = json.loads(body)["runs"]
+        self.assertEqual(run_history[0]["run_id"], strong_attack["run_id"])
+        self.assertEqual(len(run_history), 2)
+
         status, _, body = self.request("/api/integration/probe")
         self.assertEqual(status, 200)
         probe = json.loads(body)
