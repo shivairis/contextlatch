@@ -56,6 +56,7 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
+from attack_lab.app import run_configured_scenario
 from backend.db import _resolve_database_url, get_session, get_session_factory, init_db
 from backend.iam_ueba_live import IAMUEBALiveScorer
 from backend.identity import (
@@ -514,6 +515,15 @@ def _init_db():
                 approved_at REAL,
                 consumed_at REAL
             );
+            CREATE TABLE IF NOT EXISTS cl_attack_lab_runs (
+                run_id TEXT PRIMARY KEY,
+                tenant_id TEXT NOT NULL,
+                account TEXT NOT NULL,
+                created_at REAL NOT NULL,
+                payload TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS cl_attack_lab_runs_account_idx
+                ON cl_attack_lab_runs(tenant_id, account, created_at DESC);
             CREATE INDEX IF NOT EXISTS cl_action_holds_session_idx
                 ON cl_action_holds(sid_hash, tenant_id, expires_at);
             CREATE TABLE IF NOT EXISTS cl_demo_protected_actions (
@@ -646,6 +656,10 @@ def _init_db():
         db.execute(
             "INSERT OR IGNORE INTO cl_schema_migrations(version,applied_at,description) VALUES(11,?,?)",
             (time.time(), "Add correlated security incidents and durable owner-email notification outbox"),
+        )
+        db.execute(
+            "INSERT OR IGNORE INTO cl_schema_migrations(version,applied_at,description) VALUES(12,?,?)",
+            (time.time(), "Store isolated controlled attack-lab scenario results"),
         )
         db.execute(
             "INSERT OR IGNORE INTO cl_policy(policy_id,allow_below,step_up_below,weights,updated_at) VALUES(1,?,?,?,?)",
@@ -1089,6 +1103,17 @@ class PartnerEventBody(BaseModel):
     ml_score: Optional[float] = Field(default=None, ge=0, le=1)
     ml_model: Optional[str] = Field(default=None, max_length=80)
     ml_status: Optional[str] = Field(default=None, pattern=r"^(scored|unavailable|not_configured)$")
+
+
+class ControlledAttackScenarioBody(BaseModel):
+    scenario: str = Field(default="custom", min_length=1, max_length=40, pattern=r"^[a-z0-9_]+$")
+    changed_signals: list[str] = Field(default_factory=list, max_length=5)
+    missing_signals: list[str] = Field(default_factory=list, max_length=5)
+    stale_signals: list[str] = Field(default_factory=list, max_length=5)
+    ip_evidence: str = Field(default="unvalidated", pattern=r"^(validated|unvalidated)$")
+    country_lookup: str = Field(default="not_used", pattern=r"^(not_used|fresh|unavailable|stale)$")
+    sensitivity: str = Field(default="critical", pattern=r"^(low|normal|high|critical)$")
+    method: str = Field(default="POST", pattern=r"^(GET|POST|PUT|DELETE)$")
 
 
 def _sid_hash(sid):
@@ -2984,6 +3009,183 @@ def ingest_organization_app_event(body: ProtectedAppEvent, request: Request):
     return {"accepted": True, "duplicate": cursor.rowcount == 0, "received_at": now}
 
 
+ATTACK_LAB_SCENARIO_TITLES = {
+    "custom": "Custom controlled context scenario",
+    "normal": "No context change",
+    "browser_change": "Browser-family change",
+    "http_transport": "HTTP transport change",
+    "network_change": "Untrusted synthetic IP change",
+    "validated_proxy": "Validated synthetic proxy-IP change",
+    "missing_evidence": "Missing required signal",
+    "stale_evidence": "Stale required signal",
+    "lookup_unavailable": "Required lookup unavailable",
+    "lookup_stale": "Required lookup stale",
+    "weak_signal_revoke": "Weak-only signals at revoke threshold",
+    "revoke_threshold": "Validated changes above revoke threshold",
+    "forwarded_spoof": "Untrusted forwarded-IP attempt (ignored)",
+}
+
+
+def _attack_lab_runs(tenant_id, account, limit=10):
+    with _connect() as db:
+        rows = db.execute(
+            """SELECT payload FROM cl_attack_lab_runs
+               WHERE tenant_id=? AND account=? ORDER BY created_at DESC LIMIT ?""",
+            (tenant_id, account, limit),
+        ).fetchall()
+    return [json.loads(item["payload"]) for item in rows]
+
+
+def _attack_lab_evidence_view(evidence):
+    return [
+        {
+            "name": item.get("name"),
+            "value": "redacted" if item.get("name") == "ip" else item.get("value"),
+            "source": item.get("source"),
+            "freshness": item.get("freshness"),
+            "validated": bool(item.get("validated")),
+            "changed": bool(item.get("changed")),
+            "limitation": item.get("limitation", ""),
+            "validation": item.get("validation", ""),
+        }
+        for item in evidence
+    ]
+
+
+@app.get("/api/demo/attack-scenarios")
+def controlled_attack_scenarios(request: Request, row=Depends(_require_session)):
+    tenant_id = row["tenant_id"] if "tenant_id" in row.keys() else "demo"
+    return {
+        "csrf_token": request.session.get("csrf", ""),
+        "runs": _attack_lab_runs(tenant_id, row["account"]),
+    }
+
+
+@app.post("/api/demo/attack-scenarios")
+async def run_main_console_attack_scenario(
+    body: ControlledAttackScenarioBody,
+    request: Request,
+    row=Depends(_require_session),
+    x_csrf_token: str = Header(default=""),
+):
+    _csrf(request, x_csrf_token)
+    if body.scenario not in ATTACK_LAB_SCENARIO_TITLES:
+        raise HTTPException(status_code=422, detail="Choose a supported controlled scenario.")
+    allowed_signals = {"ip", "browser", "operating_system", "transport", "client_sensor"}
+    if any(
+        not set(values) <= allowed_signals
+        for values in (body.changed_signals, body.missing_signals, body.stale_signals)
+    ):
+        raise HTTPException(status_code=422, detail="The scenario contains an unsupported signal.")
+    tenant_id = row["tenant_id"] if "tenant_id" in row.keys() else "demo"
+    policy = _policy_config(tenant_id)
+    baseline = json.loads(row["baseline"])
+    baseline_evidence = json.loads(row["baseline_evidence"] or "[]")
+    try:
+        simulated = await run_configured_scenario(
+            baseline=baseline,
+            baseline_evidence=baseline_evidence,
+            weights=policy["weights"],
+            allow_below=policy["allow_below"],
+            step_up_below=policy["step_up_below"],
+            changed_signals=body.changed_signals,
+            missing_signals=body.missing_signals,
+            stale_signals=body.stale_signals,
+            ip_evidence=body.ip_evidence,
+            country_lookup=body.country_lookup,
+            sensitivity=body.sensitivity,
+            method=body.method,
+            forwarded_attempt=body.scenario == "forwarded_spoof",
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+
+    current_context = simulated.pop("simulated_context")
+    route_for_model = simulated["path"]
+    profile_key = _model_account_key(row["account"])
+    try:
+        vector = request_features(
+            SimpleNamespace(method=body.method, endpoint=route_for_model),
+            current_context,
+            baseline,
+        )
+        live_model = _anomaly.assess(profile_key, vector)
+    except Exception:
+        logger.exception("Controlled scenario live-model scoring failed.")
+        live_model = {
+            "status": "unavailable",
+            "model": MODEL_NAME,
+            "percentile": None,
+            "detector_percentiles": None,
+            "anomalous": False,
+            "advisory_only": True,
+            "reason": "The controlled input could not be scored; no profile samples were changed.",
+        }
+    dataset_model = _score_dataset_model(current_context, row)
+    policy_decision = simulated["decision"]
+    method_is_write = body.method in {"POST", "PUT", "DELETE"}
+    model_hold = (
+        policy_decision == "ALLOW"
+        and method_is_write
+        and body.sensitivity in {"high", "critical"}
+        and dataset_model.get("status") == "scored"
+        and dataset_model.get("reference_threshold_exceeded") is True
+    )
+    enforcement = "MODEL_HOLD" if model_hold else policy_decision
+    result = {
+        "run_id": uuid.uuid4().hex,
+        "created_at": time.time(),
+        "scenario": body.scenario,
+        "title": ATTACK_LAB_SCENARIO_TITLES[body.scenario],
+        "controlled_test_data": True,
+        "mode": "isolated synthetic request through the main console's shared middleware and model scorers",
+        "changed_signals": simulated["changed_signals"],
+        "missing_signals": body.missing_signals,
+        "stale_signals": body.stale_signals,
+        "sensitivity": simulated["sensitivity"],
+        "method": simulated["method"],
+        "path": simulated["path"],
+        "forwarded_header_handling": simulated["forwarded_header_handling"],
+        "decision": policy_decision,
+        "enforcement": enforcement,
+        "http_status": 423 if model_hold else simulated["http_status"],
+        "route_ran": bool(simulated["route_ran"] and not model_hold),
+        "policy_score": simulated["score"],
+        "reason_codes": simulated["reason_codes"],
+        "evidence": _attack_lab_evidence_view(simulated["evidence"]),
+        "live_model": live_model,
+        "dataset_model": dataset_model,
+        "model_hold": model_hold,
+        "model_hold_reason": (
+            "The trained model reference threshold crossed on this sensitive-write simulation. "
+            "A real request would require fresh TOTP before a one-time retry."
+            if model_hold else
+            "The model did not trigger a sensitive-write hold for this scenario."
+        ),
+        "actual_session_unchanged": True,
+        "warning": (
+            "Controlled simulation only. This did not change, step up, or revoke your signed-in "
+            "console session, and it does not prove a real attack or model detection."
+        ),
+    }
+    with _connect() as db:
+        db.execute(
+            "INSERT INTO cl_attack_lab_runs(run_id,tenant_id,account,created_at,payload) VALUES(?,?,?,?,?)",
+            (result["run_id"], tenant_id, row["account"], result["created_at"],
+             json.dumps(result, sort_keys=True, separators=(",", ":"), ensure_ascii=False)),
+        )
+        db.execute(
+            """DELETE FROM cl_attack_lab_runs
+               WHERE tenant_id=? AND account=? AND run_id NOT IN (
+                   SELECT run_id FROM cl_attack_lab_runs
+                   WHERE tenant_id=? AND account=?
+                   ORDER BY created_at DESC LIMIT 50
+               )""",
+            (tenant_id, row["account"], tenant_id, row["account"]),
+        )
+    return result
+
+
 @app.get("/api/dashboard")
 def dashboard(request: Request, row=Depends(_require_session)):
     return _dashboard_payload(request, row)
@@ -3045,6 +3247,8 @@ def integration_protected_action(request: Request, x_csrf_token: str = Header(de
 
 def _dashboard_payload(request: Request, row):
     result = _decision(request, row)
+    tenant_id = row["tenant_id"] if "tenant_id" in row.keys() else "demo"
+    latest_attack_lab_run = (_attack_lab_runs(tenant_id, row["account"], limit=1) or [None])[0]
     if result["decision"] == "REVOKE":
         return JSONResponse(status_code=401, content={"detail": "High context drift. The server revoked this session.", "result": result})
     if result["decision"] == "RESTRICT":
@@ -3058,6 +3262,7 @@ def _dashboard_payload(request: Request, row):
             "session_status": "step_up_required",
             "step_up_close_count": int(row["step_up_close_count"] or 0) if "step_up_close_count" in row.keys() else 0,
             "result": result,
+            "latest_attack_lab_run": latest_attack_lab_run,
             "policy": {
                 "allow_below": configured_policy["allow_below"],
                 "step_up_below": configured_policy["step_up_below"],
@@ -3071,6 +3276,7 @@ def _dashboard_payload(request: Request, row):
         "account": row["account"], "csrf_token": request.session.get("csrf"),
         "storage_engine": DATABASE_ENGINE.upper(),
         "session_status": "active", "step_up_close_count": 0, "result": result,
+        "latest_attack_lab_run": latest_attack_lab_run,
         "policy": {"allow_below": configured_policy["allow_below"], "step_up_below": configured_policy["step_up_below"], "weights": configured_policy["weights"]},
         "events": [dict(item) | {"detail": json.loads(item["detail"])} for item in events],
     }
@@ -3327,6 +3533,11 @@ def model_status(request: Request, row=Depends(_require_evaluated_session)):
         "current_request": current_result.get("ml"),
         "dataset_trained_model": _iam_ueba.status(),
         "current_request_dataset_model": current_result.get("dataset_model"),
+        "controlled_attack_lab_runs": _attack_lab_runs(
+            row["tenant_id"] if "tenant_id" in row.keys() else "demo",
+            row["account"],
+            limit=10,
+        ),
         "signal_weights": policy["weights"],
         "allow_below": policy["allow_below"],
         "step_up_below": policy["step_up_below"],

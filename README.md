@@ -185,11 +185,20 @@ for TLS deployment guidance. Production cookies are Secure-only and production
 startup requires either direct TLS files or `CONTEXTLATCH_TLS_TERMINATED=1`
 behind a trusted HTTPS reverse proxy.
 
-Use **Run controlled scenarios** in Overview to run isolated cases through the
-middleware at `/attack-lab/`. Use **Open protected app** to see the middleware
-enforce policy inside an application. Both use the same service and browser
-origin. The host demo has its own test account/session because that is the
-application boundary the middleware protects. The main product uses one
+Use **Run controlled scenarios** in Overview to open `/attack-lab/`. Sign in to
+the main console first, then choose a preset or configure synthetic signal
+changes, evidence quality, route sensitivity, and HTTP method. Each run is
+submitted to the main API, evaluated by its active deterministic policy and
+model scorers, and shown in the lab, Overview, and model page. A separate
+isolated middleware fixture enforces the simulated request; even a simulated
+`REVOKE` does not step up or revoke the real console session. Synthetic runs
+are stored separately from operational audit events and are not added to model
+training observations. The displayed TEST-NET IP and placeholder lookup are
+fixtures only; this demonstrates control flow, not real attack detection or
+measured model effectiveness. Use **Open protected app** to see middleware
+enforce policy inside an application. Both demos use the same service and
+browser origin. The host demo has its own test account/session because that is
+the application boundary the middleware protects. The main product uses one
 Terminal window and stops with Control+C; it binds to `127.0.0.1` and should
 not be exposed to a network.
 

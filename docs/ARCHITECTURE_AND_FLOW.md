@@ -43,11 +43,19 @@ values, raw User-Agent strings, or workspace content. If policy cannot be
 verified, protected host routes fail closed.
 
 The dashboard is not required by the reusable middleware at runtime: another
-host can supply its own policy and persistence callbacks. The scenario lab
-uses isolated controlled cases and is mounted at `/attack-lab/`; it is not a
-live attack feed. The Flask adapter remains an integration example in source.
-The live IF+LOF detector belongs only to the console app's authorization flow;
-it is not part of the reusable adapter package.
+host can supply its own policy and persistence callbacks. The scenario lab at
+`/attack-lab/` submits synthetic controls to an authenticated console API. The
+API reads that tenant's active policy, sends the input through the shared
+middleware in an isolated fixture session, and scores the same context with
+the console's live IF+LOF and IAM-UEBA scorers. Run results are stored in a
+separate bounded table, not operational middleware events or model-training
+observations, and are exposed on Overview and the model page. Even a simulated
+`REVOKE` or model hold cannot modify the real console session. Inputs such as
+the TEST-NET IP, proxy validation, and placeholder lookup are controlled
+fixtures, not live network/proxy checks or evidence of real attacks. The lab
+is not a live attack feed. The Flask adapter remains an integration example
+in source. The live IF+LOF detector belongs only to the console app's
+authorization flow; it is not part of the reusable adapter package.
 
 ## One protected request
 
