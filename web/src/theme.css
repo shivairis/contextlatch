@@ -650,25 +650,25 @@ td { padding: 15px 12px; }
 
 /* Rebrand: amethyst accents with warm porcelain surfaces and ink navigation. */
 :root {
-  --bg: #f4f2f8;
-  --bg-subtle: #f8f7fb;
-  --bg-elevated: #ffffff;
-  --fg: #211d32;
-  --fg-muted: #5f5a70;
-  --fg-subtle: #777287;
-  --line: #e2deeb;
-  --line-strong: #cbc5da;
-  --brand: #6554c9;
-  --brand-light: #8978e8;
-  --brand-dark: #5140b3;
-  --brand-bg: #f0edff;
-  --brand-border: #d6cffb;
-  --brand-glow: rgba(101, 84, 201, .18);
-  --info: #5f57c9;
-  --info-bg: #eeedff;
-  --info-border: #d7d4fa;
-  --shadow-sm: 0 3px 12px rgba(38, 28, 78, .055);
-  --shadow: 0 8px 24px rgba(38, 28, 78, .075);
+  --bg: #0a0f1a;
+  --bg-subtle: #111827;
+  --bg-elevated: #1a1f2e;
+  --fg: #e8edf5;
+  --fg-muted: #9aa4b8;
+  --fg-subtle: #6b7a94;
+  --line: #2d3a50;
+  --line-strong: #3d4f6b;
+  --brand: #00d4aa;
+  --brand-light: #40e8c6;
+  --brand-dark: #00a884;
+  --brand-bg: #0a3a32;
+  --brand-border: #1a5a4e;
+  --brand-glow: rgba(0, 212, 170, .25);
+  --info: #5a8fff;
+  --info-bg: #1a2a4a;
+  --info-border: #2a4a6a;
+  --shadow-sm: 0 3px 12px rgba(0, 0, 0, .35);
+  --shadow: 0 8px 24px rgba(0, 0, 0, .45);
 }
 body { background: var(--bg); color: var(--fg); }
 .sidebar { background: #211d35; border-right-color: #342e4b; }
