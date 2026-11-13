@@ -141,12 +141,7 @@ class SessionLabIntegrationTests(unittest.TestCase):
             with self.opener.open(request, timeout=5) as response:
                 return response.status, json.loads(response.read())
         except urllib.error.HTTPError as error:
-            payload = error.read()
-            try:
-                body = json.loads(payload)
-            except json.JSONDecodeError:
-                body = {"detail": payload.decode("utf-8", errors="replace")}
-            return error.code, body
+            return error.code, json.loads(error.read())
 
     def test_console_policy_controls_host_and_host_decisions_return_to_console(self):
         status, lab_status = self._request(self.lab_url, "/api/lab/status")
@@ -225,25 +220,6 @@ class SessionLabIntegrationTests(unittest.TestCase):
         self.assertTrue(browser_signal["changed"])
         self.assertEqual(browser_signal["weight"], 0.0)
 
-        status, attack = self._request(
-            self.lab_url,
-            "/api/lab/scenario",
-            method="POST",
-            body={
-                "scenario": "weak_signal_revoke",
-                "changed_signals": ["ip", "browser", "transport"],
-                "ip_evidence": "unvalidated",
-                "csrf_token": csrf,
-            },
-            headers={"X-CSRF-Token": csrf},
-        )
-        self.assertEqual(status, 200, attack)
-        self.assertTrue(attack["enforced_by_host_middleware"])
-        self.assertEqual(attack["decision"], "STEP_UP")
-        self.assertEqual(attack["http_status"], 428)
-        self.assertFalse(attack["route_ran"])
-        self.assertTrue(attack["step_up_pending"])
-
         # The host writes its own action and decision history, then reports
         # only signed, minimized summaries into the console database.
         with sqlite3.connect(Path(self.directory.name) / "lab.sqlite3") as database:
@@ -264,41 +240,6 @@ class SessionLabIntegrationTests(unittest.TestCase):
         self.assertGreaterEqual(len(events), 3)
         self.assertTrue(all(row[0] == "context-lab" for row in events))
         self.assertTrue(any("browser" in json.loads(row[3]) for row in events))
-        attack_event = next(
-            (row for row in events if row[1] == "attacklab.weak_signal_revoke"),
-            None,
-        )
-        self.assertIsNotNone(attack_event)
-        self.assertEqual(attack_event[2], "STEP_UP")
-
-    def test_controlled_lab_revoke_is_enforced_on_only_the_demo_host_session(self):
-        self._sign_in_to_console()
-        config, login = self._sign_in()
-        status, result = self._request(
-            self.lab_url,
-            "/api/lab/scenario",
-            method="POST",
-            body={
-                "scenario": "revoke_threshold",
-                "changed_signals": ["ip", "browser", "transport"],
-                "ip_evidence": "validated",
-                "csrf_token": login["csrf_token"],
-            },
-            headers={"X-CSRF-Token": login["csrf_token"]},
-        )
-        self.assertEqual(status, 200, result)
-        self.assertTrue(result["enforced_by_host_middleware"])
-        self.assertEqual(result["decision"], "REVOKE")
-        self.assertEqual(result["http_status"], 401)
-        self.assertFalse(result["route_ran"])
-        self.assertTrue(result["session_revoked"])
-        self.assertTrue(result["main_console_event_reported"])
-        self.assertEqual(result["host_scope"], "Session Lab demo account only")
-
-        status, lab_status = self._request(self.lab_url, "/api/lab/status")
-        self.assertEqual(status, 401, lab_status)
-        status, _ = self._request(self.console_url, "/api/session/check")
-        self.assertEqual(status, 200)
 
     def test_separate_education_portal_connects_to_registered_console_app(self):
         console_csrf = self._sign_in_to_console()

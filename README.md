@@ -74,23 +74,6 @@ demo credentials or secrets into production. After deploy, confirm
 checks as `ok`, then sign in and open Organization. Existing PostgreSQL
 installations are upgraded additively at startup.
 
-The protected Session Lab has a separate demo login. Set private
-`CONTEXTLATCH_LAB_USERNAME`, `CONTEXTLATCH_LAB_PASSWORD`, and
-`CONTEXTLATCH_LAB_TOTP_SECRET` values on the main `contextlatch` service;
-these are distinct from the console operator credentials. The TOTP seed must
-be Base32 and at least 160 bits. Generate one locally with:
-
-```bash
-python -c 'import base64,secrets; print(base64.b32encode(secrets.token_bytes(20)).decode().rstrip("="))'
-```
-
-Add that seed to an authenticator app, then sign in at
-`https://contextlatch.onrender.com/session-lab/` with the Session Lab username,
-password, and current six-digit code. Hosted pages never reveal these
-credentials. Without an explicit TOTP seed, a locally generated seed is saved
-to the instance filesystem; that fallback is unsuitable for a hosted service
-whose filesystem may be replaced during a restart or deploy.
-
 The same Blueprint also defines a separate
 `contextlatch-education-portal` service with its own persistent disk and HTTPS
 URL. It needs a paid Render plan to keep that disk mounted. Its initial
@@ -154,7 +137,7 @@ After successful host authentication and MFA, call `gate.capture_request_after_a
 
 The source distribution **contextlatch-session-middleware 0.4.0** exposes `ContextLatchMiddleware`, `FlaskContextLatch`, and `SessionContextGate`, including an optional route-scoped `action_guard` callback. It can be installed from the local checkout or a locally built wheel; it has not been published to PyPI. This is server-side context-risk middleware, not Google's DBSC browser/device-bound credential protocol. See **docs/MIDDLEWARE_GUIDE.md** for framework quickstarts, host callbacks, persistence requirements, and limitations.
 
-The Integrations page also runs the distributable middleware on a protected route in this same authenticated app. Its probe demonstrates baseline `ALLOW`, context-change `STEP_UP`, host MFA refresh, and persisted audit decisions. The controlled scenario lab at `/attack-lab/` requires an authenticated Session Lab demo session. It sends its synthetic request through the protected host's ContextLatch middleware, which can allow, step-up, or revoke only that demo session; signed decision summaries appear in **Host app events**. An optional main-console model readout is score-only and does not add training data or change authorization. For the security assumptions, residual risks, and capstone defense script, see **docs/THREAT_MODEL.md** and **docs/CAPSTONE_DEFENSE.md**.
+The Integrations page also runs the distributable middleware on a protected route in this same authenticated app. Its probe demonstrates baseline `ALLOW`, context-change `STEP_UP`, host MFA refresh, and persisted audit decisions. The controlled scenario lab is mounted at `/attack-lab/`; the Flask adapter remains an optional developer example in source. For the security assumptions, residual risks, and capstone defense script, see **docs/THREAT_MODEL.md** and **docs/CAPSTONE_DEFENSE.md**.
 
 ## Live machine-learning design
 
@@ -265,20 +248,20 @@ for TLS deployment guidance. Production cookies are Secure-only and production
 startup requires either direct TLS files or `CONTEXTLATCH_TLS_TERMINATED=1`
 behind a trusted HTTPS reverse proxy.
 
-Use **Run controlled scenarios** in Overview to open `/attack-lab/`. First
-sign in to **Open protected app** at `/session-lab/` using its separate demo
-account. Then choose a preset or configure synthetic signal changes and
-evidence quality. Each case is sent through the protected host's ContextLatch
-middleware using the active console policy; the demo host enforces `ALLOW`,
-`STEP_UP`, and `REVOKE` against its own session. The Attack Lab shows before /
-after signal deltas and the host response. Signed, minimized decisions appear
-in **Host app events** in the main console. An optional main-console model
-readout is score-only and neither changes authorization nor adds training
-data. The displayed TEST-NET IP and placeholder lookup are fixtures only; this
-demonstrates control flow, not real attack detection or measured model
-effectiveness. A step-up blocks the next protected Session Lab action, while
-revocation ends only that demo session. Neither outcome changes the main
-console account or real portal users. Both demos use the same service and
+Use **Run controlled scenarios** in Overview to open `/attack-lab/`. Sign in to
+the main console first, then choose a preset or configure synthetic signal
+changes, evidence quality, route sensitivity, and HTTP method. Each run is
+submitted to the main API, evaluated by its active deterministic policy and
+model scorers, and shown as before/after signal deltas, policy enforcement,
+model feature changes, and bounded run history. The model comparison uses the
+saved session baseline as a reference but does not train on the simulation.
+A separate isolated middleware fixture enforces the simulated request; even a
+simulated `REVOKE` does not step up or revoke the real console session.
+Synthetic runs are stored separately from operational audit events and are
+not added to model training observations. The displayed TEST-NET IP and
+placeholder lookup are fixtures only; this demonstrates control flow, not
+real attack detection or measured model effectiveness. Use **Open protected app** to see middleware
+enforce policy inside an application. Both demos use the same service and
 browser origin. The host demo has its own test account/session because that is
 the application boundary the middleware protects. The main product uses one
 Terminal window and stops with Control+C; it binds to `127.0.0.1` and should

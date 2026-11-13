@@ -216,10 +216,6 @@ async def run_configured_scenario(
     sensitivity,
     method,
     forwarded_attempt=False,
-    session_record=None,
-    on_decision_callback=None,
-    on_revoke=None,
-    scenario_name=None,
 ):
     """Run a synthetic context through the same middleware without a real session."""
     allowed_signals = {
@@ -381,9 +377,8 @@ async def run_configured_scenario(
         step_up_below=step_up_below,
         enable_client_sensor=True,
     )
-    session = session_record if session_record is not None else {}
-    if session_record is None:
-        gate.capture_with_evidence(session, fixture_baseline, baseline_items)
+    session = {}
+    gate.capture_with_evidence(session, fixture_baseline, baseline_items)
     route_reached = []
     decisions = []
     host_session = {"session": session, "revoked": False}
@@ -393,18 +388,14 @@ async def run_configured_scenario(
             return host_session["session"]
         return None
 
-    async def revoke(_session, request):
+    async def revoke(_session, _request):
         host_session["revoked"] = True
-        if on_revoke is not None:
-            await on_revoke(_session, request)
 
     async def observe(_request):
         return {"context": current, "evidence": evidence}
 
     async def on_decision(_request, _session, decision):
         decisions.append(decision)
-        if on_decision_callback is not None:
-            await on_decision_callback(_request, _session, decision)
 
     async def protected(request):
         route_reached.append(request.url.path)
@@ -415,7 +406,7 @@ async def run_configured_scenario(
         })
 
     host = Starlette(
-        routes=[Route("/api/lab/action", protected, methods=[method])],
+        routes=[Route("/demo/protected-write", protected, methods=[method])],
         middleware=[Middleware(
             ContextLatchMiddleware,
             session_resolver=resolve,
@@ -429,15 +420,13 @@ async def run_configured_scenario(
     )
     transport = httpx.ASGITransport(app=host, client=("127.0.0.1", 43210))
     headers = {"x-forwarded-for": "203.0.113.47"} if forwarded_attempt else {}
-    if scenario_name:
-        headers["x-contextlatch-lab-scenario"] = scenario_name
     async with httpx.AsyncClient(
         transport=transport,
         base_url="http://contextlatch-demo.local",
         cookies={"lab_session": "local-test-session"},
     ) as client:
         response = await client.request(
-            method, "/api/lab/action", headers=headers
+            method, "/demo/protected-write", headers=headers
         )
 
     decision = decisions[-1] if decisions else {}
@@ -492,7 +481,6 @@ async def run_configured_scenario(
         "score": decision.get("score"),
         "changed_signals": decision.get("changes", []),
         "signal_deltas": signal_deltas,
-        "middleware_decision": decision,
         "sensitivity": decision.get("sensitivity", sensitivity),
         "evidence": decision.get("evidence", []),
         "simulated_context": current,
