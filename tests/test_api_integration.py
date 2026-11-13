@@ -276,6 +276,12 @@ class FastApiIntegrationTests(unittest.TestCase):
         self.assertTrue(weak_attack["actual_session_unchanged"])
         self.assertEqual(weak_attack["dataset_model"]["status"], "scored")
         self.assertEqual(weak_attack["live_model"]["status"], "learning")
+        self.assertTrue(weak_attack["dataset_model"]["new_context"]["browser"])
+        self.assertTrue(weak_attack["dataset_model"]["new_context"]["ip"])
+        weak_deltas = {item["name"]: item for item in weak_attack["signal_deltas"]}
+        self.assertEqual(weak_deltas["browser"]["before"], "Firefox")
+        self.assertEqual(weak_deltas["browser"]["after"], "Chrome")
+        self.assertTrue(weak_deltas["browser"]["changed"])
         self.assertTrue(
             all(
                 item["value"] == "redacted"
@@ -491,7 +497,7 @@ class FastApiIntegrationTests(unittest.TestCase):
             attack_lab_csp = response.headers.get("Content-Security-Policy", "")
             self.assertEqual(response.status, 200)
         self.assertIn("text/html", content_type)
-        self.assertIn(b"Controlled middleware lab", body)
+        self.assertIn(b"Attack-path simulator", body)
         attack_lab_nonce = re.search(r"script-src 'self' 'nonce-([^']+)'", attack_lab_csp)
         self.assertIsNotNone(attack_lab_nonce)
         self.assertIn(("<script nonce=\"{}\">".format(attack_lab_nonce.group(1))).encode(), body)

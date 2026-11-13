@@ -1221,10 +1221,15 @@ def _prior_authenticated_contexts(row):
     return contexts
 
 
-def _score_dataset_model(current_context, row):
+def _score_dataset_model(current_context, row, prior_contexts=None):
     """Score the actual request with the shipped IAM-UEBA-trained artifact."""
     try:
-        return _iam_ueba.score(current_context, _prior_authenticated_contexts(row))
+        history = (
+            _prior_authenticated_contexts(row)
+            if prior_contexts is None
+            else prior_contexts
+        )
+        return _iam_ueba.score(current_context, history)
     except Exception:
         logger.exception("IAM-UEBA trained model scoring failed; policy remains active")
         return {
@@ -3262,7 +3267,19 @@ async def run_main_console_attack_scenario(
             "advisory_only": True,
             "reason": "The controlled input could not be scored; no profile samples were changed.",
         }
-    dataset_model = _score_dataset_model(current_context, row)
+    dataset_model = _score_dataset_model(
+        current_context,
+        row,
+        prior_contexts=[*_prior_authenticated_contexts(row), baseline],
+    )
+    if isinstance(dataset_model.get("input_provenance"), dict):
+        dataset_model["input_provenance"] = {
+            **dataset_model["input_provenance"],
+            "history": (
+                "Other authenticated sessions plus this session's saved baseline "
+                "were used as reference; the synthetic request was not stored."
+            ),
+        }
     policy_decision = simulated["decision"]
     method_is_write = body.method in {"POST", "PUT", "DELETE"}
     model_hold = (
@@ -3281,8 +3298,16 @@ async def run_main_console_attack_scenario(
         "controlled_test_data": True,
         "mode": "isolated synthetic request through the main console's shared middleware and model scorers",
         "changed_signals": simulated["changed_signals"],
+        "signal_deltas": simulated["signal_deltas"],
         "missing_signals": body.missing_signals,
         "stale_signals": body.stale_signals,
+        "scenario_inputs": {
+            "changed_signals": body.changed_signals,
+            "missing_signals": body.missing_signals,
+            "stale_signals": body.stale_signals,
+            "ip_evidence": body.ip_evidence,
+            "country_lookup": body.country_lookup,
+        },
         "sensitivity": simulated["sensitivity"],
         "method": simulated["method"],
         "path": simulated["path"],

@@ -42,6 +42,18 @@ class AttackLabTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(weak["http_status"], 428)
         self.assertFalse(weak["route_ran"])
         self.assertFalse(weak["fixture_session_revoked"])
+        weak_deltas = {item["name"]: item for item in weak["signal_deltas"]}
+        self.assertTrue(weak_deltas["ip"]["changed"])
+        self.assertEqual(weak_deltas["ip"]["before"], "baseline network (masked)")
+        self.assertEqual(
+            weak_deltas["ip"]["after"], "synthetic TEST-NET range (masked)"
+        )
+        self.assertTrue(weak_deltas["browser"]["changed"])
+        self.assertEqual(weak_deltas["browser"]["before"], "Chrome")
+        self.assertEqual(weak_deltas["browser"]["after"], "Firefox")
+        self.assertTrue(weak_deltas["transport"]["changed"])
+        self.assertEqual(weak_deltas["transport"]["before"], "HTTPS")
+        self.assertEqual(weak_deltas["transport"]["after"], "HTTP")
 
         validated = await run_configured_scenario(
             **{**defaults, "ip_evidence": "validated"},

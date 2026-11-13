@@ -430,6 +430,47 @@ async def run_configured_scenario(
         )
 
     decision = decisions[-1] if decisions else {}
+    baseline_values = {
+        str(item.get("name")): item.get("value")
+        for item in baseline_items
+        if isinstance(item, dict) and item.get("name")
+    }
+    signal_deltas = []
+    for item in decision.get("evidence", []):
+        name = str(item.get("name", ""))
+        if name not in weights:
+            continue
+        before = baseline_values.get(name)
+        after = item.get("value")
+        if name == "ip":
+            is_changed = bool(item.get("changed"))
+            before = "baseline network (masked)" if before is not None else "unavailable"
+            after = (
+                "synthetic TEST-NET range (masked)"
+                if is_changed and after is not None
+                else "same masked network"
+                if after is not None
+                else "unavailable"
+            )
+        elif name == "client_sensor":
+            is_changed = bool(item.get("changed"))
+            before = "baseline sensor" if before is not None else "unavailable"
+            after = (
+                "synthetic changed sensor"
+                if is_changed and after is not None
+                else "same sensor state"
+                if after is not None
+                else "unavailable"
+            )
+        signal_deltas.append({
+            "name": name,
+            "before": before,
+            "after": after,
+            "changed": bool(item.get("changed")),
+            "source": item.get("source"),
+            "freshness": item.get("freshness"),
+            "weight": weights[name],
+        })
     return {
         "controlled_test_data": True,
         "decision": decision.get("decision", "UNAVAILABLE"),
@@ -439,6 +480,7 @@ async def run_configured_scenario(
         "reason_codes": decision.get("reason_codes", []),
         "score": decision.get("score"),
         "changed_signals": decision.get("changes", []),
+        "signal_deltas": signal_deltas,
         "sensitivity": decision.get("sensitivity", sensitivity),
         "evidence": decision.get("evidence", []),
         "simulated_context": current,
