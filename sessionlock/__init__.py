@@ -18,90 +18,89 @@ import os
 import secrets
 from typing import Any, Optional
 
-# Core adapters
-try:
-    from .adapters.base import BaseSessionLockAdapter
-    from .adapters.flask import FlaskSessionLock, SessionLock, ContextLatch
-    from .adapters.fastapi import FastAPISessionLock
-except ImportError:
-    BaseSessionLockAdapter = None
-    FlaskSessionLock = None
-    SessionLock = None
-    ContextLatch = None
-    FastAPISessionLock = None
-
-# Core evidence & policy
-from .core.collector import EvidenceCollector
-from .core.evidence import (
-    EvidenceItem,
-    ProvenanceCategory,
-    SignalContext,
-    ValidationStatus,
-)
-from .core.policy import (
-    Decision,
-    DecisionResult,
-    EvidenceAwarePolicyEngine,
-    PolicyConfig,
-    ReasonCode,
-    RiskTier,
-)
-from .core.sensitivity import ActionSensitivity, parse_sensitivity
-
 # Storage
 from .storage import InMemorySessionStore, SQLiteSessionStore
 
-# Advanced modules
+# WebAuthn / Passkeys
 from .webauthn import (
     WebAuthnManager,
-    WebAuthnCredential,
-    register_webauthn_credential,
-    authenticate_webauthn_credential,
+    RegisteredCredential,
+    WebAuthnResult,
+    AuthenticatorAttachment,
+    UserVerificationRequirement,
+    PublicKeyCredentialDescriptor,
+    AuthenticatorSelectionCriteria,
+    PublicKeyCredentialParameters,
+    RegistrationChallenge,
+    AuthenticationChallenge,
+    COSEKey,
+    WebAuthnStore,
 )
 
+# Multi-tenant
 from .multitenant import (
-    OrganizationManager,
     Organization,
+    OrganizationMember,
     APIKey,
-    APIKeyRole,
-    Invitation,
-    create_organization,
-    get_organization,
+    User,
+    Role,
+    Permission,
+    MultiTenantStore,
+    TenantContext,
+    ROLE_PERMISSIONS,
 )
 
+# Device Fingerprinting
 from .device_fingerprint import (
     DeviceFingerprinter,
     DeviceFingerprint,
-    FingerprintComponents,
-    compute_ja3,
-    compute_ja4,
-    canvas_fingerprint,
-    audio_fingerprint,
+    DeviceFingerprintStore,
+    TLSFingerprint,
+    ClientHints,
+    CanvasFingerprint,
+    AudioFingerprint,
+    BehavioralBiometrics,
 )
 
+# Behavioral Profiling
 from .ml.behavioral_profiler import (
     BehavioralProfiler,
-    UserProfile,
-    SessionFeatures,
-    create_profiler,
+    BehavioralProfile,
+    BehavioralProfileStore,
 )
 
+# Threat Intelligence
 from .threat_intel import (
-    ThreatIntelligenceEngine,
-    ThreatIntelConfig,
-    ThreatFinding,
-    ThreatSource,
-    create_threat_intel,
+    ThreatIntelEngine,
+    ThreatIndicator,
+    IPReputation,
+    ThreatCategory,
+    ThreatLevel,
+    AbuseIPDBProvider,
+    AlienVaultOTXProvider,
+    CustomFeedProvider,
+    TorExitNodeProvider,
+    VPNDetectionProvider,
+    ThreatIntelProvider,
+    create_default_engine,
 )
 
+# Adaptive Policy
 from .adaptive_policy import (
     AdaptivePolicyEngine,
     PolicyContext,
     BanditArm,
     ThompsonSamplingBandit,
+    PolicyAction,
+    FeedbackType,
+    PolicyDecision,
+    FeedbackEvent,
+    ThresholdBandit,
+    AdaptivePolicyStore,
     create_adaptive_policy,
 )
 
+# Ensemble Detection
 from .ensemble_detector import (
     EnsembleAnomalyDetector,
     EnsembleConfig,
@@ -111,17 +110,25 @@ from .ensemble_detector import (
     LOFDetector,
     OneClassSVMDetector,
     AutoencoderDetector,
+    BaseAnomalyModel,
+    ModelResult,
+    EnsembleResult,
     create_ensemble_detector,
 )
 
+# Explainable AI
 from .explainable_ai import (
-    Explainer,
     FeatureImportance,
-    CounterfactualExplanation,
-    NaturalLanguageSummary,
+    Counterfactual,
+    DecisionExplanation,
+    SHAPExplainer,
+    CounterfactualGenerator,
+    NaturalLanguageGenerator,
+    ExplainableAIDashboard,
     create_explainer,
 )
 
+# AutoML
 from .automl import (
     AutoMLPipeline,
     ModelValidator,
@@ -129,9 +136,11 @@ from .automl import (
     TrainingConfig,
     ModelMetrics,
     DriftReport,
+    TrainingResult,
     create_automl_pipeline,
 )
 
+# Analytics
 from .analytics_api import (
     AnalyticsEngine,
     AnalyticsAPI,
@@ -140,6 +149,7 @@ from .analytics_api import (
     create_analytics_engine,
 )
 
+# Integrations
 from .integrations import (
     IntegrationManager,
     SecurityEvent,
@@ -152,9 +162,11 @@ from .integrations import (
     SlackIntegration,
     TeamsIntegration,
     JiraIntegration,
+    IntegrationBase,
     create_integration_manager,
 )
 
+# Configuration
 from .config import (
     ConfigManager,
     ConfigStore,
@@ -164,15 +176,20 @@ from .config import (
     ConfigScope,
     SecretsProvider,
     EnvironmentSecretsProvider,
+    VaultSecretsProvider,
+    AWSSecretsProvider,
+    ConfigValidator,
     get_config_manager,
     init_config_manager,
 )
 
+# Compliance
 from .compliance import (
     ComplianceEngine,
     DataSubject,
     ConsentRecord,
     AuditLogEntry,
+    DataProcessingRecord,
     DataSubjectRequest,
     BreachRecord,
     Regulation,
@@ -181,6 +198,12 @@ from .compliance import (
     AuditAction,
     DataProtectionImpactAssessment,
     create_compliance_engine,
+)
+
+# Anomaly Detection (legacy/simple)
+from .anomaly import (
+    SessionAnomalyDetector,
+    request_features,
 )
 
 
@@ -218,66 +241,69 @@ def load_or_create_local_secret_key(path: str, environment_variable: str) -> str
 
 
 __all__ = [
-    # Primary Adapters
-    "BaseSessionLockAdapter",
-    "FlaskSessionLock",
-    "SessionLock",
-    "ContextLatch",
-    "FastAPISessionLock",
     # Storage
     "SQLiteSessionStore",
     "InMemorySessionStore",
-    # Core Evidence & Policy
-    "ActionSensitivity",
-    "parse_sensitivity",
-    "ProvenanceCategory",
-    "ValidationStatus",
-    "EvidenceItem",
-    "SignalContext",
-    "Decision",
-    "RiskTier",
-    "ReasonCode",
-    "PolicyConfig",
-    "DecisionResult",
-    "EvidenceAwarePolicyEngine",
-    "EvidenceCollector",
     # WebAuthn / Passkeys
     "WebAuthnManager",
-    "WebAuthnCredential",
-    "register_webauthn_credential",
-    "authenticate_webauthn_credential",
+    "RegisteredCredential",
+    "WebAuthnResult",
+    "AuthenticatorAttachment",
+    "UserVerificationRequirement",
+    "PublicKeyCredentialDescriptor",
+    "AuthenticatorSelectionCriteria",
+    "PublicKeyCredentialParameters",
+    "RegistrationChallenge",
+    "AuthenticationChallenge",
+    "COSEKey",
+    "WebAuthnStore",
     # Multi-tenant
-    "OrganizationManager",
     "Organization",
+    "OrganizationMember",
     "APIKey",
-    "APIKeyRole",
-    "Invitation",
-    "create_organization",
-    "get_organization",
+    "User",
+    "Role",
+    "Permission",
+    "MultiTenantStore",
+    "TenantContext",
+    "ROLE_PERMISSIONS",
     # Device Fingerprinting
     "DeviceFingerprinter",
     "DeviceFingerprint",
-    "FingerprintComponents",
-    "compute_ja3",
-    "compute_ja4",
-    "canvas_fingerprint",
-    "audio_fingerprint",
+    "DeviceFingerprintStore",
+    "TLSFingerprint",
+    "ClientHints",
+    "CanvasFingerprint",
+    "AudioFingerprint",
+    "BehavioralBiometrics",
     # Behavioral Profiling
     "BehavioralProfiler",
-    "UserProfile",
-    "SessionFeatures",
-    "create_profiler",
+    "BehavioralProfile",
+    "BehavioralProfileStore",
     # Threat Intelligence
-    "ThreatIntelligenceEngine",
-    "ThreatIntelConfig",
-    "ThreatFinding",
-    "ThreatSource",
-    "create_threat_intel",
+    "ThreatIntelEngine",
+    "ThreatIndicator",
+    "IPReputation",
+    "ThreatCategory",
+    "ThreatLevel",
+    "AbuseIPDBProvider",
+    "AlienVaultOTXProvider",
+    "CustomFeedProvider",
+    "TorExitNodeProvider",
+    "VPNDetectionProvider",
+    "ThreatIntelProvider",
+    "create_default_engine",
     # Adaptive Policy
     "AdaptivePolicyEngine",
     "PolicyContext",
     "BanditArm",
     "ThompsonSamplingBandit",
+    "PolicyAction",
+    "FeedbackType",
+    "PolicyDecision",
+    "FeedbackEvent",
+    "ThresholdBandit",
+    "AdaptivePolicyStore",
     "create_adaptive_policy",
     # Ensemble Detection
     "EnsembleAnomalyDetector",
@@ -288,12 +314,18 @@ __all__ = [
     "LOFDetector",
     "OneClassSVMDetector",
     "AutoencoderDetector",
+    "BaseAnomalyModel",
+    "ModelResult",
+    "EnsembleResult",
     "create_ensemble_detector",
     # Explainable AI
-    "Explainer",
     "FeatureImportance",
-    "CounterfactualExplanation",
-    "NaturalLanguageSummary",
+    "Counterfactual",
+    "DecisionExplanation",
+    "SHAPExplainer",
+    "CounterfactualGenerator",
+    "NaturalLanguageGenerator",
+    "ExplainableAIDashboard",
     "create_explainer",
     # AutoML
     "AutoMLPipeline",
@@ -302,6 +334,7 @@ __all__ = [
     "TrainingConfig",
     "ModelMetrics",
     "DriftReport",
+    "TrainingResult",
     "create_automl_pipeline",
     # Analytics
     "AnalyticsEngine",
@@ -321,6 +354,7 @@ __all__ = [
     "SlackIntegration",
     "TeamsIntegration",
     "JiraIntegration",
+    "IntegrationBase",
     "create_integration_manager",
     # Configuration
     "ConfigManager",
@@ -331,6 +365,9 @@ __all__ = [
     "ConfigScope",
     "SecretsProvider",
     "EnvironmentSecretsProvider",
+    "VaultSecretsProvider",
+    "AWSSecretsProvider",
+    "ConfigValidator",
     "get_config_manager",
     "init_config_manager",
     # Compliance
@@ -338,6 +375,7 @@ __all__ = [
     "DataSubject",
     "ConsentRecord",
     "AuditLogEntry",
+    "DataProcessingRecord",
     "DataSubjectRequest",
     "BreachRecord",
     "Regulation",
@@ -346,6 +384,9 @@ __all__ = [
     "AuditAction",
     "DataProtectionImpactAssessment",
     "create_compliance_engine",
+    # Anomaly Detection (legacy/simple)
+    "SessionAnomalyDetector",
+    "request_features",
     # Utilities
     "load_or_create_local_secret_key",
 ]
