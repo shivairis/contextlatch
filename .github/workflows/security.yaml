@@ -118,7 +118,7 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: ./frontend
-          file: Dockerfile
+          file: Dockerfile.frontend
           load: true
           tags: sessionlock/frontend:scan
 

@@ -1,0 +1,58 @@
+# KubeLinter configuration for SessionLock
+include:
+  - "k8s/**/*.yaml"
+exclude:
+  - "k8s/overlays/prod/network-policy.yaml"  # Network policies are intentionally restrictive
+
+checks:
+  # Security checks
+  - name: "run-as-non-root"
+  - name: "run-as-user-not-root"
+  - name: "privileged-container"
+  - name: "host-namespaces"
+  - name: "host-network"
+  - name: "host-ports"
+  - name: "allow-privilege-escalation"
+  - name: "capabilities"
+  - name: "seccomp"
+  - name: "apparmor"
+  - name: "read-only-root-filesystem"
+
+  # Resource checks
+  - name: "cpu-limits"
+  - name: "cpu-requests"
+  - name: "memory-limits"
+  - name: "memory-requests"
+
+  # Configuration checks
+  - name: "image-pull-policy"
+  - name: "image-tag-not-latest"
+  - name: "latest-tag"
+  - name: "deployment-replicas"
+  - name: "pod-disruption-budget"
+  - name: "namespace-isolation"
+
+  # Network checks
+  - name: "service-type"
+  - name: "ingress-host"
+
+# Override defaults
+override:
+  - check: "cpu-limits"
+    parameters:
+      maxCPU: "4"
+  - check: "memory-limits"
+    parameters:
+      maxMemory: "4Gi"
+  - check: "deployment-replicas"
+    parameters:
+      minReplicas: 2
+  - check: "image-tag-not-latest"
+    parameters:
+      allowedRegistries:
+        - "ghcr.io"
+        - "docker.io"
+      allowedTags:
+        - "latest"
+        - "dev-latest"
+        - "staging-latest"
