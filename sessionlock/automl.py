@@ -525,3 +525,16 @@ class ModelValidator:
             "max_allowed": max_anomaly_rate,
             "sample_size": len(predictions),
         }
+
+
+def create_automl_pipeline(
+    model_type = None,
+    config: Optional["TrainingConfig"] = None,
+) -> "AutoMLPipeline":
+    """Factory function to create an AutoMLPipeline with default config."""
+    from .automl import AutoMLPipeline, TrainingConfig, ModelType as AutoMLModelType
+    if model_type is None:
+        model_type = AutoMLModelType.CLASSIFICATION
+    if config is None:
+        config = TrainingConfig(model_type=model_type)
+    return AutoMLPipeline(config)
