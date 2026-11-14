@@ -101,6 +101,8 @@ const iconMap: Record<string, LucideIcon> = {
   sessions: Users, organization: Building2,
   operations: BarChart3, research: FileText, policy: FileText, shield: ShieldCheck,
   arrow: ArrowRight, close: X, 'theme-dark': Moon, 'theme-light': Sun, info: Info, agent: ShieldCheck,
+  compliance: ShieldCheck, webauthn: ShieldCheck, integrations: Globe, 'threat-intel': ShieldCheck,
+  'device-fingerprint': Cpu, 'ml-profiling': BarChart3, 'explainable-ai': Cpu, 'automl': Cpu, 'adaptive-policy': FileText,
 };
 const icon = (name: string) => {
   const Icon = iconMap[name] || Info;
@@ -531,7 +533,12 @@ function App() {
       <a className="brand" aria-label="ContextLatch home" href="/" onClick={event => { event.preventDefault(); navigate('overview'); }}><span className="brand-mark" aria-hidden="true">C</span><span className="brand-name">Context<span>Latch</span></span></a>
       <div className="side-caption">SECURITY CONSOLE</div>
       <nav className="side-nav" aria-label="Workspace navigation">
-        {([['overview','Overview'],['organization','Organization'],['sessions','Sessions'],['evidence','Evidence & provenance'],['events','Event timeline'],['analytics','Analytics'],['model','Live ML model'],['policy','Risk policy']] as [PageKey,string][]).map(([key,label]) => <a key={key} className={activePage===key?'selected':''} aria-label={label} aria-current={activePage===key?'page':undefined} title={label} href={key==='overview'?'/':`/${key}`} onClick={event=>{event.preventDefault();navigate(key);}}>{icon(key)}<span>{label}</span>{key==='events'&&<span className="nav-count">{snapshot.events.length}</span>}</a>)}
+        {([['overview','Overview'],['organization','Organization'],['sessions','Sessions'],['evidence','Evidence & provenance'],['events','Event timeline'],['analytics','Analytics'],['model','Live ML model'],['policy','Risk policy'],
+  ['compliance','Compliance & Privacy'],['webauthn','Passkeys & WebAuthn'],['integrations','SIEM & Integrations'],
+  ['threat-intel','Threat Intelligence'],['device-fingerprint','Device Fingerprinting'],
+  ['ml-profiling','Behavioral Profiling'],['explainable-ai','Explainable AI'],
+  ['automl','AutoML Pipeline'],['adaptive-policy','Adaptive Policy']
+] as [PageKey,string][]).map(([key,label]) => <a key={key} className={activePage===key?'selected':''} aria-label={label} aria-current={activePage===key?'page':undefined} title={label} href={key==='overview'?'/':`/${key}`} onClick={event=>{event.preventDefault();navigate(key);}}>{icon(key)}<span>{label}</span>{key==='events'&&<span className="nav-count">{snapshot.events.length}</span>}</a>)}
       </nav>
       <div className="sidebar-bottom"><div className="env-card"><span className="env-dot"/><div><strong>{runtimeLabel}</strong><small>Live requests · {snapshot.storage_engine || 'configured storage'}</small></div></div><div className="account-row"><div className="avatar" aria-hidden="true">{snapshot.account.slice(0,1).toUpperCase()}</div><div><strong>{snapshot.account}</strong><small>Authenticated account</small></div><button type="button" title="Sign out" aria-label="Sign out" onClick={()=>void signOut()} disabled={busy}>↗</button></div></div>
     </aside>
