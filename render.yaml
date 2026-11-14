@@ -1,70 +1,134 @@
 services:
+  # API Service
   - type: web
-    name: contextlatch
+    name: sessionlock-api
     runtime: python
     plan: free
+    region: oregon
     buildCommand: |
       set -e
       python -m pip install --upgrade pip
       pip install -r requirements.txt
-      cd web
+    startCommand: uvicorn sessionlock.api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health/live
+    envVars:
+      - key: SESSIONLOCK_ENV
+        value: production
+      - key: SESSIONLOCK_DATABASE_URL
+        sync: false
+      - key: SESSIONLOCK_REDIS_URL
+        sync: false
+      - key: SESSIONLOCK_SECRET_KEY
+        generateValue: true
+      - key: SESSIONLOCK_ENCRYPTION_KEY
+        generateValue: true
+      - key: SESSIONLOCK_JWT_SECRET
+        generateValue: true
+      - key: SESSIONLOCK_UI_USERNAME
+        sync: false
+      - key: SESSIONLOCK_UI_PASSWORD
+        sync: false
+      - key: SESSIONLOCK_UI_TOTP_SECRET
+        sync: false
+      - key: SESSIONLOCK_IP_INTELLIGENCE_ENABLED
+        value: "true"
+      - key: SESSIONLOCK_TLS_CONTEXT_ENABLED
+        value: "false"
+      - key: SESSIONLOCK_GEOIP_DATABASE_PATH
+        value: /opt/render/project/src/GeoLite2-Country.mmdb
+      - key: SESSIONLOCK_ASN_DATABASE_PATH
+        value: /opt/render/project/src/GeoLite2-ASN.mmdb
+      - key: PYTHONPATH
+        value: /opt/render/project/src
+    autoDeploy: true
+
+  # Frontend Service (Next.js)
+  - type: web
+    name: sessionlock-frontend
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: |
+      set -e
+      cd frontend
       npm ci
       npm run build
-    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /api/health
+    startCommand: cd frontend && npm start
+    healthCheckPath: /health
     envVars:
-      - key: CONTEXTLATCH_ENV
+      - key: NODE_ENV
         value: production
-      - key: CONTEXTLATCH_TLS_TERMINATED
-        value: "1"
-      - key: CONTEXTLATCH_ALLOWED_HOSTS
-        value: localhost,127.0.0.1,contextlatch.onrender.com
-      - key: CONTEXTLATCH_DATABASE_URL
-        sync: false
-      - key: CONTEXTLATCH_SECRET_KEY
-        generateValue: true
-      - key: CONTEXTLATCH_USERNAME
-        sync: false
-      - key: CONTEXTLATCH_PASSWORD
-        sync: false
-      - key: CONTEXTLATCH_TOTP_SECRET
-        sync: false
-  - type: web
-    name: contextlatch-education-portal
+      - key: NEXT_PUBLIC_API_URL
+        value: https://sessionlock-api.onrender.com
+      - key: NEXT_PUBLIC_WS_URL
+        value: wss://sessionlock-api.onrender.com
+    autoDeploy: true
+
+  # Celery Worker
+  - type: worker
+    name: sessionlock-worker
     runtime: python
-    plan: starter
+    plan: free
+    region: oregon
     buildCommand: |
       set -e
       python -m pip install --upgrade pip
       pip install -r requirements.txt
-    startCommand: uvicorn examples.education_portal:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /api/health
-    disk:
-      name: education-portal-data
-      mountPath: /var/data
-      sizeGB: 1
+    startCommand: celery -A sessionlock.worker worker --loglevel=info --concurrency=4
     envVars:
-      - key: CONTEXTLATCH_CONTROL_URL
-        value: https://contextlatch.onrender.com
-      - key: CONTEXTLATCH_APP_ID
+      - key: SESSIONLOCK_ENV
+        value: production
+      - key: SESSIONLOCK_DATABASE_URL
         sync: false
-      - key: CONTEXTLATCH_APP_KEY
+      - key: SESSIONLOCK_REDIS_URL
         sync: false
-      - key: CONTEXTLATCH_EDU_DATABASE
-        value: /var/data/education-portal.sqlite3
-      - key: CONTEXTLATCH_EDU_USERNAME
+      - key: SESSIONLOCK_SECRET_KEY
         sync: false
-      - key: CONTEXTLATCH_EDU_PASSWORD
+      - key: SESSIONLOCK_ENCRYPTION_KEY
         sync: false
-      - key: CONTEXTLATCH_EDU_TOTP_SECRET
+      - key: SESSIONLOCK_JWT_SECRET
         sync: false
-      - key: CONTEXTLATCH_EDU_COOKIE_KEY
-        generateValue: true
-      - key: CONTEXTLATCH_EDU_ADMIN_USERNAME
+      - key: PYTHONPATH
+        value: /opt/render/project/src
+    autoDeploy: true
+
+  # Celery Beat (Scheduler)
+  - type: worker
+    name: sessionlock-beat
+    runtime: python
+    plan: free
+    region: oregon
+    buildCommand: |
+      set -e
+      python -m pip install --upgrade pip
+      pip install -r requirements.txt
+    startCommand: celery -A sessionlock.worker beat --loglevel=info
+    envVars:
+      - key: SESSIONLOCK_ENV
+        value: production
+      - key: SESSIONLOCK_DATABASE_URL
         sync: false
-      - key: CONTEXTLATCH_EDU_ADMIN_PASSWORD
+      - key: SESSIONLOCK_REDIS_URL
         sync: false
-      - key: CONTEXTLATCH_EDU_ADMIN_TOTP_SECRET
+      - key: SESSIONLOCK_SECRET_KEY
         sync: false
-      - key: CONTEXTLATCH_EDU_HTTPS
-        value: "1"
+      - key: SESSIONLOCK_ENCRYPTION_KEY
+        sync: false
+      - key: SESSIONLOCK_JWT_SECRET
+        sync: false
+      - key: PYTHONPATH
+        value: /opt/render/project/src
+    autoDeploy: true
+
+databases:
+  - name: sessionlock-db
+    databaseName: sessionlock
+    user: sessionlock
+    plan: free
+    region: oregon
+
+  - name: sessionlock-redis
+    type: redis
+    plan: free
+    region: oregon
+    maxmemoryPolicy: allkeys-lru
