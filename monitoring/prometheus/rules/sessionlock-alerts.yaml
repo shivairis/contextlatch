@@ -1,0 +1,300 @@
+groups:
+  - name: sessionlock.rules
+    rules:
+      # Session Security Alerts
+      - alert: SessionlockHighRiskSessions
+        expr: |
+          sum(rate(sessionlock_sessions_risk_high_total[5m])) > 10
+        for: 5m
+        labels:
+          severity: critical
+          team: security
+        annotations:
+          summary: "High rate of high-risk sessions detected"
+          description: "{{ $value }} high-risk sessions per second in the last 5 minutes"
+          runbook_url: "https://wiki.sessionlock.example.com/runbooks/high-risk-sessions"
+
+      - alert: SessionlockSessionRevocationsSpike
+        expr: |
+          rate(sessionlock_sessions_revoked_total[5m]) > 5
+        for: 2m
+        labels:
+          severity: warning
+          team: security
+        annotations:
+          summary: "Spike in session revocations"
+          description: "{{ $value }} sessions revoked per second - possible attack or misconfiguration"
+
+      - alert: SessionlockStepUpAuthFailures
+        expr: |
+          rate(sessionlock_step_up_auth_failures_total[5m]) > 20
+        for: 5m
+        labels:
+          severity: warning
+          team: security
+        annotations:
+          summary: "High step-up authentication failure rate"
+          description: "{{ $value }} step-up auth failures per second - potential credential stuffing"
+
+      # ML Model Alerts
+      - alert: SessionlockMLModelDrift
+        expr: |
+          sessionlock_ml_model_drift_score > 0.3
+        for: 15m
+        labels:
+          severity: warning
+          team: ml
+        annotations:
+          summary: "ML model drift detected"
+          description: "Model drift score {{ $value }} exceeds threshold - consider retraining"
+
+      - alert: SessionlockMLInferenceLatencyHigh
+        expr: |
+          histogram_quantile(0.95, rate(sessionlock_ml_inference_duration_seconds_bucket[5m])) > 1.0
+        for: 5m
+        labels:
+          severity: warning
+          team: ml
+        annotations:
+          summary: "ML inference latency high (p95 > 1s)"
+          description: "95th percentile inference latency is {{ $value }}s"
+
+      - alert: SessionlockMLPredictionDistributionShift
+        expr: |
+          abs(sessionlock_ml_prediction_distribution_allow - 0.7) > 0.2
+        for: 10m
+        labels:
+          severity: info
+          team: ml
+        annotations:
+          summary: "ML prediction distribution shifted"
+          description: "ALLOW rate is {{ $value }}, expected ~0.7"
+
+      # API Health Alerts
+      - alert: SessionlockAPIHighErrorRate
+        expr: |
+          sum(rate(sessionlock_http_requests_total{status=~"5.."}[5m])) / sum(rate(sessionlock_http_requests_total[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "API error rate > 5%"
+          description: "{{ $value | humanizePercentage }} of requests returning 5xx errors"
+
+      - alert: SessionlockAPIHighLatency
+        expr: |
+          histogram_quantile(0.95, rate(sessionlock_http_request_duration_seconds_bucket{handler!="/health"}[5m])) > 2.0
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "API p95 latency > 2s"
+          description: "95th percentile latency is {{ $value }}s"
+
+      - alert: SessionlockAPIDown
+        expr: |
+          up{job="sessionlock-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "SessionLock API is down"
+          description: "No API pods reporting as up"
+
+      # Worker/Queue Alerts
+      - alert: SessionlockWorkerQueueBacklog
+        expr: |
+          sessionlock_worker_queue_size > 1000
+        for: 10m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Worker queue backlog > 1000"
+          description: "{{ $value }} jobs waiting in queue"
+
+      - alert: SessionlockWorkerJobFailures
+        expr: |
+          rate(sessionlock_worker_jobs_failed_total[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "High worker job failure rate"
+          description: "{{ $value }} jobs failing per second"
+
+      # Database Alerts
+      - alert: SessionlockDatabaseConnectionsHigh
+        expr: |
+          pg_stat_database_numbackends / pg_settings_max_connections > 0.8
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Database connections > 80%"
+          description: "{{ $value | humanizePercentage }} of max connections in use"
+
+      - alert: SessionlockDatabaseReplicationLag
+        expr: |
+          pg_replication_lag_seconds > 30
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Database replication lag > 30s"
+          description: "Replica lag is {{ $value }}s"
+
+      # Redis Alerts
+      - alert: SessionlockRedisMemoryHigh
+        expr: |
+          redis_memory_used_bytes / redis_memory_max_bytes > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Redis memory usage > 85%"
+          description: "{{ $value | humanizePercentage }} of max memory used"
+
+      - alert: SessionlockRedisDown
+        expr: |
+          redis_up == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Redis is down"
+          description: "Redis instance not responding"
+
+      # Threat Intelligence Alerts
+      - alert: SessionlockThreatIntelFeedStale
+        expr: |
+          time() - sessionlock_threat_intel_last_update_timestamp > 3600
+        for: 10m
+        labels:
+          severity: warning
+          team: security
+        annotations:
+          summary: "Threat intel feed stale > 1 hour"
+          description: "Last update was {{ $value | humanizeDuration }} ago"
+
+      - alert: SessionlockThreatIntelIndicatorMatch
+        expr: |
+          rate(sessionlock_threat_intel_indicator_matches_total[5m]) > 1
+        for: 1m
+        labels:
+          severity: critical
+          team: security
+        annotations:
+          summary: "Threat intelligence indicator matched"
+          description: "{{ $value }} threat indicator matches per second"
+
+      # Compliance Alerts
+      - alert: SessionlockComplianceAssessmentFailed
+        expr: |
+          sessionlock_compliance_assessment_status{status="failed"} == 1
+        for: 0m
+        labels:
+          severity: warning
+          team: compliance
+        annotations:
+          summary: "Compliance assessment failed"
+          description: "Framework {{ $labels.framework }} assessment {{ $labels.assessment }} failed"
+
+      - alert: SessionlockComplianceControlViolation
+        expr: |
+          rate(sessionlock_compliance_control_violations_total[1h]) > 0
+        for: 0m
+        labels:
+          severity: warning
+          team: compliance
+        annotations:
+          summary: "Compliance control violation detected"
+          description: "Control {{ $labels.control_id }} violated {{ $value }} times in last hour"
+
+      # Device Fingerprinting Alerts
+      - alert: SessionlockDeviceFingerprintAnomaly
+        expr: |
+          rate(sessionlock_device_fingerprint_anomalies_total[5m]) > 5
+        for: 5m
+        labels:
+          severity: warning
+          team: security
+        annotations:
+          summary: "High rate of device fingerprint anomalies"
+          description: "{{ $value }} anomalies per second"
+
+      - alert: SessionlockDeviceTrustScoreLow
+        expr: |
+          sessionlock_device_trust_score < 30
+        for: 10m
+        labels:
+          severity: info
+          team: security
+        annotations:
+          summary: "Device trust score critically low"
+          description: "Device {{ $labels.device_id }} trust score is {{ $value }}"
+
+      # WebAuthn Alerts
+      - alert: SessionlockWebAuthnRegistrationFailures
+        expr: |
+          rate(sessionlock_webauthn_registration_failures_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+          team: security
+        annotations:
+          summary: "High WebAuthn registration failure rate"
+          description: "{{ $value }} registration failures per second"
+
+      - alert: SessionlockWebAuthnAuthenticationFailures
+        expr: |
+          rate(sessionlock_webauthn_authentication_failures_total[5m]) > 20
+        for: 5m
+        labels:
+          severity: warning
+          team: security
+        annotations:
+          summary: "High WebAuthn authentication failure rate"
+          description: "{{ $value }} authentication failures per second"
+
+      # Infrastructure Alerts
+      - alert: SessionlockPodCrashLooping
+        expr: |
+          rate(kube_pod_container_status_restarts_total{namespace="sessionlock"}[15m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Pod crash looping detected"
+          description: "Pod {{ $labels.pod }} restarting frequently"
+
+      - alert: SessionlockHPAReplicasMaxed
+        expr: |
+          kube_hpa_status_desired_replicas == kube_hpa_spec_max_replicas
+        for: 10m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "HPA at max replicas"
+          description: "HPA {{ $labels.horizontalpodautoscaler }} has scaled to max replicas"
+
+      - alert: SessionlockCertificateExpiring
+        expr: |
+          certmanager_certificate_expiration_timestamp_seconds - time() < 86400 * 30
+        for: 1h
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "TLS certificate expiring in < 30 days"
+          description: "Certificate {{ $labels.certificate }} expires in {{ $value | humanizeDuration }}"

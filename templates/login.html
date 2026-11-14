@@ -2,30 +2,31 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f5f7fa"><title>Sign in · SessionLock</title>
+  <meta name="theme-color" content="#142b40"><title>Sign in · ContextLatch</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='premium.css') }}">
 </head>
 <body class="login-page">
   <main class="login-shell">
     <section class="login-story">
-      <a class="brand brand-light" href="/" aria-label="SessionLock home"><span class="brand-mark">S</span><span>Session<span class="brand-weight">Lock</span></span></a>
+      <a class="brand brand-light" href="/" aria-label="ContextLatch home"><span class="brand-mark">CL</span><span>Context<span class="brand-weight">Latch</span></span></a>
       <div class="story-copy">
         <div class="eyebrow eyebrow-light"><span class="eyebrow-dot"></span> CONTINUOUS SESSION SECURITY</div>
         <h1>Trust every<br>request. <span>Verify</span><br>every change.</h1>
-        <p>SessionLock starts watching after a two-factor sign-in, then responds when protected request context changes.</p>
+        <p>ContextLatch activates after two-factor authentication, monitoring request context drift to enforce risk-adaptive access.</p>
       </div>
       <div class="flow-card">
-        <div class="flow-heading"><span>HOW SESSIONLOCK WORKS</span><span class="flow-demo">LOCAL DEMO</span></div>
-        <div class="flow-step"><span class="flow-index">01</span><div><strong>Capture a baseline</strong><small>Record browser and network context at sign-in</small></div><span class="flow-check">✓</span></div>
+        <div class="flow-heading"><span>HOW CONTEXTLATCH WORKS</span><span class="flow-demo">LOCAL DEMO</span></div>
+        <div class="flow-step"><span class="flow-index">01</span><div><strong>Capture baseline</strong><small>Record browser and network context upon MFA sign-in</small></div><span class="flow-check">✓</span></div>
         <div class="flow-line"></div>
-        <div class="flow-step"><span class="flow-index">02</span><div><strong>Check each request</strong><small>Compare current signals with the baseline</small></div><span class="flow-check">✓</span></div>
+        <div class="flow-step"><span class="flow-index">02</span><div><strong>Check each request</strong><small>Compare incoming signals against captured baseline</small></div><span class="flow-check">✓</span></div>
         <div class="flow-line"></div>
-        <div class="flow-step"><span class="flow-index">03</span><div><strong>Adapt the response</strong><small>Allow, request step-up, or revoke</small></div><span class="flow-check">✓</span></div>
+        <div class="flow-step"><span class="flow-index">03</span><div><strong>Adapt response</strong><small>Deterministic policy: Allow, Step-Up, or Revoke</small></div><span class="flow-check">✓</span></div>
       </div>
-      <div class="story-footer"><span>SESSIONLOCK PROTOTYPE</span><span>LOCAL ENVIRONMENT · DEMO DATA</span></div>
+      <div class="story-footer"><span>CONTEXTLATCH CAPSTONE</span><span>LOCAL DEMO · REPRODUCIBLE ML</span></div>
     </section>
     <section class="login-panel">
-      <div class="login-mobile-brand"><a class="brand" href="/"><span class="brand-mark">S</span><span>Session<span class="brand-weight">Lock</span></span></a></div>
+      <div class="login-mobile-brand"><a class="brand" href="/"><span class="brand-mark">CL</span><span>Context<span class="brand-weight">Latch</span></span></a></div>
       <div class="login-form-wrap">
         <div class="login-kicker">SECURE WORKSPACE</div>
         <h2>Welcome back</h2>
@@ -44,7 +45,7 @@
         {% if show_totp_setup %}<div class="demo-credentials totp-setup"><div class="demo-icon">2</div><div><strong>Authenticator for sign-in and step-up</strong><p>Add this local setup key to an authenticator app as a time-based one-time password:</p><code>{{ totp_secret }}</code></div></div>{% endif %}
         <div class="login-assurance"><span class="lock-icon">▣</span> {% if show_totp_setup %}Demo credentials and authenticator are local to this prototype.{% else %}Authenticator provisioning is managed by the deployment administrator.{% endif %}</div>
       </div>
-      <footer class="login-footer"><span>© SessionLock · Prototype</span><span>Designed for local evaluation</span></footer>
+      <footer class="login-footer"><span>© ContextLatch · Prototype</span><span>Designed for local evaluation</span></footer>
     </section>
   </main>
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>

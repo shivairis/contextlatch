@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}Event Timeline{% endblock %}
+{% block breadcrumb %}Event timeline{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow"><span class="eyebrow-dot"></span> CONTEXTLATCH <span class="heading-separator">/</span> AUDIT LOG</div>
+    <h1>Session event timeline</h1>
+    <p class="page-subtitle">Chronological security events recorded during this authenticated session.</p>
+  </div>
+  <div class="heading-actions">
+    <span class="event-count">{{ events|length }} EVENTS</span>
+    <a class="button button-secondary" href="{{ url_for('export_events') }}" aria-label="Export events as CSV; fresh authenticator verification may be required">Export CSV <span>↓</span></a>
+  </div>
+</div>
+
+<section class="panel timeline-panel">
+  <div class="panel-heading timeline-heading">
+    <div>
+      <div class="panel-kicker">AUDIT LOG</div>
+      <h2>All session events</h2>
+      <p>Security decisions, step-up challenges, and context changes.</p>
+    </div>
+  </div>
+
+  {% if events %}
+  <div class="timeline">
+    {% for event in events %}
+    <div class="timeline-item timeline-tone-{{ event.tone }}">
+      <span class="timeline-marker tone-{{ event.tone }}">
+        {% if event.tone == 'allow' %}✓{% elif event.tone == 'step' %}!{% elif event.tone == 'revoke' %}×{% else %}⌖{% endif %}
+      </span>
+      <div class="timeline-copy">
+        <strong>{{ event.title }}</strong>
+        <span>{{ event.detail }}</span>
+      </div>
+      <time>{{ event.time }}</time>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state" style="padding:40px 0; text-align:center;">
+    <div style="font-size:28px; margin-bottom:12px; color:#c0cad4;">◷</div>
+    <strong style="display:block; color:#536276; font-size:13px; margin-bottom:6px;">No events yet</strong>
+    <p style="margin:0; color:#9aa4b0; font-size:11px;">Events will appear here as you interact with the protected dashboard.</p>
+  </div>
+  {% endif %}
+</section>
+
+<div class="prototype-foot" style="margin-top:14px;">
+  <span class="prototype-foot-icon">i</span>
+  <span>
+    <strong>Export notice:</strong>
+    Exporting the event log as CSV requires fresh authenticator verification within the past 5 minutes (step-up protected action).
+    Events are stored only in local SQLite for the duration of the session.
+  </span>
+</div>
+{% endblock %}
+

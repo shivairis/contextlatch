@@ -1,0 +1,95 @@
+{
+  "title": "Threat Intelligence",
+  "subtitle": "Manage threat feeds, indicators, and enrichment",
+  "addFeed": "Add Feed",
+  "tabs": {
+    "feeds": "Feeds",
+    "indicators": "Indicators",
+    "enrich": "Enrich"
+  },
+  "stats": {
+    "totalFeeds": "Total Feeds",
+    "activeFeeds": "Active Feeds",
+    "totalIndicators": "Total Indicators",
+    "matches24h": "Matches (24h)"
+  },
+  "feeds": {
+    "title": "Threat Feeds",
+    "description": "Manage threat intelligence feeds and data sources",
+    "emptyTitle": "No feeds configured",
+    "emptyDesc": "Add a threat intelligence feed to start collecting indicators",
+    "createTitle": "Add Threat Feed",
+    "createDesc": "Configure a new threat intelligence feed",
+    "name": "Name",
+    "url": "URL",
+    "type": "Type",
+    "apiKey": "API Key",
+    "columns": {
+      "name": "Name",
+      "type": "Type",
+      "status": "Status",
+      "indicators": "Indicators",
+      "lastSync": "Last Sync",
+      "actions": "Actions"
+    },
+    "status": {
+      "enabled": "Enabled",
+      "disabled": "Disabled"
+    }
+  },
+  "indicators": {
+    "title": "Indicators",
+    "description": "Browse and search threat indicators",
+    "columns": {
+      "type": "Type",
+      "value": "Value",
+      "severity": "Severity",
+      "confidence": "Confidence",
+      "tags": "Tags",
+      "firstSeen": "First Seen",
+      "lastSeen": "Last Seen"
+    }
+  },
+  "enrich": {
+    "title": "Enrichment",
+    "description": "Enrich IPs, domains, and hashes with threat intelligence",
+    "type": "Type",
+    "ip": "IP Address",
+    "domain": "Domain",
+    "hash": "Hash",
+    "enrich": "Enrich",
+    "enriching": "Enriching...",
+    "results": "Results",
+    "noResults": "Enter an indicator to enrich",
+    "malicious": "Malicious",
+    "clean": "Clean",
+    "confidence": "Confidence",
+    "threatTypes": "Threat Types",
+    "sources": "Sources"
+  },
+  "indicatorTypes": {
+    "ip": "IP Address",
+    "domain": "Domain",
+    "hash": "Hash",
+    "url": "URL",
+    "email": "Email"
+  },
+  "severity": {
+    "critical": "Critical",
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low"
+  },
+  "filter": {
+    "type": "Type",
+    "severity": "Severity",
+    "allTypes": "All Types",
+    "allSeverities": "All Severities"
+  },
+  "actions": {
+    "viewDetails": "View Details",
+    "syncNow": "Sync Now",
+    "delete": "Delete"
+  },
+  "confirmDeleteFeed": "Are you sure you want to delete this feed?"
+}

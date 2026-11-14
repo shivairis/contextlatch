@@ -4,7 +4,7 @@
 {% set sensitive_action = result.challenge_type == 'sensitive_action' %}
 <div class="page-heading">
   <div>
-    <div class="eyebrow"><span class="eyebrow-dot amber-dot"></span> SESSIONLOCK <span class="heading-separator">/</span> {% if result.manual %}IDENTITY CHECK{% elif sensitive_action %}PROTECTED ACTION{% else %}STEP-UP REQUIRED{% endif %}</div>
+    <div class="eyebrow"><span class="eyebrow-dot amber-dot"></span> CONTEXTLATCH <span class="heading-separator">/</span> {% if result.manual %}IDENTITY CHECK{% elif sensitive_action %}PROTECTED ACTION{% else %}STEP-UP REQUIRED{% endif %}</div>
     <h1>{% if result.manual %}Verify your identity{% elif sensitive_action %}Verify before exporting{% else %}Verify this session{% endif %}</h1>
     <p class="page-subtitle">
       {% if result.manual %}You requested an authenticator check from the protected application.{% elif sensitive_action %}Exporting the session event log requires a recent authenticator check.{% else %}A protected request changed observed context and requires verification.{% endif %}
@@ -26,13 +26,19 @@
     {% if result.manual %}
       This app validates the current six-digit code with its local TOTP secret. After successful verification, it refreshes the session baseline.
     {% elif sensitive_action %}
-      {{ result.reason }} After successful verification, SessionLock will return you to the event export and provide the CSV.
+      {{ result.reason }} After successful verification, ContextLatch will return you to the event export and provide the CSV.
     {% else %}
-      {{ result.reason }} After successful verification, SessionLock refreshes the session baseline and returns you to the protected page.
+      {{ result.reason }} After successful verification, ContextLatch refreshes the session baseline and returns you to the protected page.
     {% endif %}
   </p>
   {% if not result.manual %}
-  <div class="stepup-score"><div><span>DRIFT SCORE</span><strong>{{ '%.2f'|format(result.score) }} <small>/ 1.00</small></strong></div><span class="risk-pill pill-medium">{{ result.risk }} RISK</span></div>
+  <div class="stepup-score">
+    <div>
+      <span>DRIFT SCORE</span>
+      <strong>{{ '%.2f'|format(result.score) }} <small>/ 1.00</small></strong>
+    </div>
+    <span class="risk-pill pill-medium">{{ result.risk }} RISK</span>
+  </div>
   {% if result.changes %}<div class="stepup-changes">{% for change in result.changes %}<span><i>!</i>{{ change }}</span>{% endfor %}</div>{% endif %}
   {% else %}
   <div class="verification-summary"><strong>Real verification request</strong><span>The code is checked by the Flask backend and is never written to the event log.</span></div>

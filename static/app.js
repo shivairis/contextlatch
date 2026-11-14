@@ -1,9 +1,11 @@
 "use strict";
 
+// Password visibility toggle
 const revealButton = document.getElementById("reveal-password");
 if (revealButton) {
   revealButton.addEventListener("click", () => {
     const passwordInput = document.getElementById("password");
+    if (!passwordInput) return;
     const showing = passwordInput.type === "text";
     passwordInput.type = showing ? "password" : "text";
     revealButton.textContent = showing ? "Show" : "Hide";
@@ -14,45 +16,31 @@ if (revealButton) {
   });
 }
 
-const workspaceLinks = Array.from(document.querySelectorAll(".nav-link[data-section]"));
-if (workspaceLinks.length) {
-  const sections = workspaceLinks
-    .map((link) => ({ link, section: document.getElementById(link.dataset.section) }))
-    .filter((item) => item.section);
-
-  workspaceLinks.forEach((link) => {
-    if (link.hash && !document.querySelector(link.hash)) link.hidden = true;
-    link.addEventListener("click", () => {
-      if (link.hash) setActiveWorkspaceLink(link);
-    });
-  });
-
-  function setActiveWorkspaceLink(activeLink) {
-    workspaceLinks.forEach((link) => {
-      const active = link === activeLink;
-      link.classList.toggle("active", active);
-      if (active) {
-        link.setAttribute("aria-current", link.hash ? "location" : "page");
+// Smooth simulation form submission
+document.querySelectorAll(".sim-form").forEach((form) => {
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const submitBtn = form.querySelector("button");
+    if (submitBtn) {
+      submitBtn.style.opacity = "0.6";
+      submitBtn.style.pointerEvents = "none";
+    }
+    try {
+      const formData = new FormData(form);
+      const resp = await fetch(form.action, {
+        method: "POST",
+        body: formData,
+        headers: {
+          "Accept": "application/json",
+        },
+      });
+      if (resp.ok) {
+        window.location.reload();
       } else {
-        link.removeAttribute("aria-current");
+        form.submit();
       }
-    });
-  }
-
-  if (window.IntersectionObserver && sections.length) {
-    const observer = new IntersectionObserver((entries) => {
-      const visible = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((left, right) => left.boundingClientRect.top - right.boundingClientRect.top);
-      if (visible.length) {
-        const match = sections.find((item) => item.section === visible[0].target);
-        if (match) setActiveWorkspaceLink(match.link);
-      }
-    }, { rootMargin: "-18% 0px -66% 0px", threshold: 0 });
-
-    sections.forEach(({ section }) => observer.observe(section));
-  }
-
-  const initialTarget = workspaceLinks.find((link) => link.hash && link.hash === window.location.hash);
-  if (initialTarget) setActiveWorkspaceLink(initialTarget);
-}
+    } catch {
+      form.submit();
+    }
+  });
+});

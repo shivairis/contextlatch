@@ -19,7 +19,7 @@ _test_environment = {
 _previous_environment = {key: os.environ.get(key) for key in _test_environment}
 os.environ.update(_test_environment)
 
-import legacy_flask_app as demo_app  # noqa: E402
+import app as demo_app  # noqa: E402
 
 for _key, _old_value in _previous_environment.items():
     if _old_value is None:
@@ -39,7 +39,6 @@ class DemoApplicationFlowTests(unittest.TestCase):
             _test_directory.name, self.id().rsplit(".", 1)[-1] + ".sqlite3"
         )
         demo_app.session_lock.store = demo_app.SQLiteSessionStore(isolated_database)
-        demo_app.session_lock.anomaly_detector.store = demo_app.session_lock.store
 
     @staticmethod
     def csrf_token(response):
@@ -70,8 +69,8 @@ class DemoApplicationFlowTests(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"Session overview", response.data)
-        self.assertIn(b"Request evaluated by Flask", response.data)
+        self.assertIn(b"Session security overview", response.data)
+        self.assertIn(b"Decision status: Allow", response.data)
         self.assertIn(b"0.00", response.data)
         return response
 
@@ -103,10 +102,10 @@ class DemoApplicationFlowTests(unittest.TestCase):
 
     def test_dashboard_shows_network_intelligence_and_transport_status(self):
         response = self.sign_in()
-        self.assertIn(b"Network enrichment", response.data)
-        self.assertIn(b"APP TRANSPORT", response.data)
+        self.assertIn(b"Network intelligence", response.data)
+        self.assertIn(b"Connection transport", response.data)
         self.assertIn(b"Test client", response.data)
-        self.assertIn(b"EVENT EXPORT", response.data)
+        self.assertIn(b"Event export is protected", response.data)
         self.assertIsNotNone(response.headers.get("Content-Security-Policy"))
 
     def test_event_export_requires_totp_then_returns_csv(self):
@@ -171,8 +170,8 @@ class DemoApplicationFlowTests(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"Request evaluated by Flask", response.data)
-        self.assertIn(b"Request evaluated by Flask", response.data)
+        self.assertIn(b"Live local request", response.data)
+        self.assertIn(b"Allow decision", response.data)
 
     def test_multiple_weighted_changes_revoke_the_session(self):
         self.sign_in()

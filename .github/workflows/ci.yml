@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install package with test extras
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install '.[test]'
+
+      - name: Run unit and integration tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Run controlled replay lab
+        run: python scripts/replay_lab.py
+
+      - name: Run controlled attack lab (9 scenarios)
+        run: python scripts/attack_lab.py
+
+      - name: Run request-time measurement (reduced pairs)
+        run: python scripts/evaluate.py --requests 50
+
+  package:
+    name: Wheel build and import check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Build wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel
+
+      - name: Install wheel into a clean environment and verify imports
+        run: |
+          python -m pip install dist/*.whl 'fastapi>=0.100' 'httpx>=0.24'
+          python -c "from sessionlock import SessionLock, FastAPISessionLock, SQLiteSessionStore, EvidenceAwarePolicyEngine; print('top-level imports OK')"
+          python -c "import sessionlock.core.policy, sessionlock.core.collector, sessionlock.adapters.flask, sessionlock.adapters.fastapi, sessionlock.ml.detector, sessionlock.storage, sessionlock.geolocation; print('all subpackages OK')"
+          python -c "import sessionlock, os; assert not os.path.isfile(os.path.join(os.path.dirname(sessionlock.__file__), '..', 'app.py')), 'wheel must not leak the demo app'; print('clean install OK')"

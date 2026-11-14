@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+{% block title %}Examiner Lab{% endblock %}
+{% block breadcrumb %}Examiner lab{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow"><span class="eyebrow-dot amber-dot"></span> CONTEXTLATCH <span class="heading-separator">/</span> EXAMINER LAB</div>
+    <h1>Interactive context simulation</h1>
+    <p class="page-subtitle">Trigger allow, step-up, and revoke transitions with 1-click presets or custom headers.</p>
+  </div>
+  <div class="heading-actions">
+    <span class="live-badge live-warning"><i></i> LIVE TESTBED</span>
+  </div>
+</div>
+
+{% if simulated_context %}
+<div class="simulation-banner">
+  <div class="simulation-info">
+    <span class="simulation-tag">SIMULATION ACTIVE</span>
+    <strong>Interactive Examiner Override Applied</strong>
+    <span>Context signals currently simulated: <code>{{ simulated_context }}</code></span>
+  </div>
+  <form method="post" action="{{ url_for('api_simulate_reset') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="button button-secondary sim-reset-btn" type="submit">Revert to live request</button>
+  </form>
+</div>
+{% endif %}
+
+<section class="panel examiner-lab-panel">
+  <div class="panel-heading">
+    <div>
+      <div class="panel-kicker">SIGNAL PRESETS</div>
+      <h2>One-click context overrides</h2>
+      <p>Each button injects a simulated context signal and re-evaluates the policy for the next request.</p>
+    </div>
+    <span class="panel-badge-examiner">LIVE TESTBED</span>
+  </div>
+  <div class="simulation-actions-bar">
+    <form method="post" action="{{ url_for('api_simulate_context') }}" class="sim-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="match">
+      <button type="submit" class="sim-btn sim-btn-match" title="Align context with baseline">
+        <span class="sim-btn-dot dot-allow"></span>
+        <strong>Match baseline</strong>
+        <small>Allow · Score 0.00</small>
+      </button>
+    </form>
+    <form method="post" action="{{ url_for('api_simulate_context') }}" class="sim-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="user_agent">
+      <button type="submit" class="sim-btn sim-btn-step" title="Simulate mobile Safari User-Agent">
+        <span class="sim-btn-dot dot-step"></span>
+        <strong>Shift browser (UA)</strong>
+        <small>Step-up · Score 0.40</small>
+      </button>
+    </form>
+    <form method="post" action="{{ url_for('api_simulate_context') }}" class="sim-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="ip">
+      <button type="submit" class="sim-btn sim-btn-step" title="Simulate IP address transition">
+        <span class="sim-btn-dot dot-step"></span>
+        <strong>Shift network (IP)</strong>
+        <small>Step-up · Score 0.60</small>
+      </button>
+    </form>
+    <form method="post" action="{{ url_for('api_simulate_context') }}" class="sim-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="both">
+      <button type="submit" class="sim-btn sim-btn-revoke" title="Simulate simultaneous IP and User-Agent shift">
+        <span class="sim-btn-dot dot-revoke"></span>
+        <strong>Multi-signal shift (IP + UA)</strong>
+        <small>Revoke · Score 1.00</small>
+      </button>
+    </form>
+    <form method="post" action="{{ url_for('api_simulate_reset') }}" class="sim-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="sim-btn sim-btn-reset" title="Clear simulation and use real request headers">
+        <span>🔄</span>
+        <strong>Reset to live</strong>
+        <small>Clear simulation</small>
+      </button>
+    </form>
+  </div>
+</section>
+
+<div class="panel" style="margin-top:14px; padding:20px 22px;">
+  <div class="panel-heading">
+    <div>
+      <div class="panel-kicker">HOW IT WORKS</div>
+      <h2>Examiner lab guide</h2>
+      <p>Use these controls to simulate how ContextLatch responds to context drift.</p>
+    </div>
+  </div>
+  <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; margin-top:16px;">
+    <div style="padding:14px 16px; background:#f2fbf8; border:1px solid #c6e8df; border-radius:8px;">
+      <strong style="display:block; color:#1a5c52; font-size:11px; margin-bottom:6px;">✓ ALLOW</strong>
+      <p style="margin:0; color:#4a7a74; font-size:11px; line-height:1.55;">Context matches baseline. Score below threshold. Normal access granted.</p>
+    </div>
+    <div style="padding:14px 16px; background:#fffbf0; border:1px solid #f5e4b8; border-radius:8px;">
+      <strong style="display:block; color:#7a5c1a; font-size:11px; margin-bottom:6px;">! STEP-UP</strong>
+      <p style="margin:0; color:#7a6030; font-size:11px; line-height:1.55;">Moderate drift detected. Requires TOTP re-verification before continuing.</p>
+    </div>
+    <div style="padding:14px 16px; background:#fff5f5; border:1px solid #f5c6c6; border-radius:8px;">
+      <strong style="display:block; color:#7a1a1a; font-size:11px; margin-bottom:6px;">× REVOKE</strong>
+      <p style="margin:0; color:#7a3030; font-size:11px; line-height:1.55;">High drift score. Session is terminated immediately for security.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

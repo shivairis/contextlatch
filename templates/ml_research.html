@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+{% block title %}Research & ML{% endblock %}
+{% block breadcrumb %}Research &amp; ML{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow"><span class="eyebrow-dot"></span> CONTEXTLATCH <span class="heading-separator">/</span> RESEARCH &amp; ML</div>
+    <h1>Telemetry &amp; shadow anomaly scoring</h1>
+    <p class="page-subtitle">Continuous data collection and statistical anomaly detection without ungrounded accuracy claims.</p>
+  </div>
+  <div class="heading-actions">
+    <span class="live-badge"><i></i> SHADOW MODE</span>
+  </div>
+</div>
+
+<div class="metric-grid" style="grid-template-columns: repeat(3,minmax(0,1fr)); margin-bottom:14px;">
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-label">TOTAL OBSERVATIONS</span><span class="metric-icon ml-icon">⌖</span></div>
+    <div class="metric-value">{{ telemetry_summary.total_observations|default(0) }}</div>
+    <div class="metric-note">Recorded in local SQLite</div>
+    <div class="metric-bottom">
+      <span class="mini-status status-allow"></span>
+      <span>Allow: {{ telemetry_summary.allow_count|default(0) }}</span>
+    </div>
+  </article>
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-label">STEP-UP CHALLENGES</span><span class="metric-icon drift-icon">!</span></div>
+    <div class="metric-value">{{ telemetry_summary.step_up_count|default(0) }}</div>
+    <div class="metric-note">TOTP re-verification events</div>
+    <div class="metric-bottom">
+      <span class="mini-status status-step_up"></span>
+      <span>Step-up observations</span>
+    </div>
+  </article>
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-label">REVOKE EVENTS</span><span class="metric-icon risk-icon">×</span></div>
+    <div class="metric-value">{{ telemetry_summary.revoke_count|default(0) }}</div>
+    <div class="metric-note">Sessions terminated</div>
+    <div class="metric-bottom">
+      <span class="mini-status status-revoke"></span>
+      <span>High-drift terminations</span>
+    </div>
+  </article>
+</div>
+
+<div class="ml-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">
+  <section class="panel ml-card-panel">
+    <div class="panel-heading">
+      <div>
+        <div class="panel-kicker">ANOMALY DETECTOR STATUS</div>
+        <h2>Shadow ML pipeline</h2>
+        <p>Runs advisory-only alongside deterministic heuristic policy.</p>
+      </div>
+      <span class="panel-icon">⌁</span>
+    </div>
+    <div class="ml-stat-row" style="margin-top:14px;">
+      <strong style="font-size:20px; color:#24354a;">{{ result.ml_status|replace('_',' ')|title }}</strong>
+    </div>
+    <div class="ml-substats" style="margin-top:6px; color:#8793a1; font-size:11px;">
+      {% if anomaly_detector and anomaly_detector.status == 'experimental_ready' %}
+        Trained on {{ anomaly_detector.sample_count }} real observations
+      {% else %}
+        Requires ≥ 15 session observations to fit baseline
+      {% endif %}
+    </div>
+    <p class="ml-desc" style="margin-top:10px; color:#8793a1; font-size:11px; line-height:1.55;">
+      Access decisions are strictly governed by heuristic rules. The ML model scores are advisory only and never override the deterministic policy.
+    </p>
+    {% if result.ml_anomaly_score is not none %}
+    <div style="margin-top:14px; padding:12px 14px; background:#f8fbfa; border:1px solid #e0eeea; border-radius:8px;">
+      <span style="display:block; color:#8793a1; font-size:9px; font-weight:700; letter-spacing:.6px; margin-bottom:4px;">CURRENT ML ANOMALY SCORE</span>
+      <strong style="font-size:22px; color:#24354a;">{{ '%.2f'|format(result.ml_anomaly_score) }} <small style="font-size:13px; color:#9aa4b0;">/ 1.00</small></strong>
+      <div style="margin-top:8px; height:4px; border-radius:4px; background:#e8edf1; overflow:hidden;">
+        <span style="display:block; height:100%; width:{{ (result.ml_anomaly_score * 100)|round|int }}%; background:#38ae91; border-radius:4px;"></span>
+      </div>
+      <span style="display:block; margin-top:4px; color:#93a3ae; font-size:9px;">{{ result.ml_explanation|default('Advisory shadow score — does not affect access decision') }}</span>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <div class="panel-kicker">SCIENTIFIC INTEGRITY</div>
+        <h2>No fabricated benchmarks</h2>
+        <p>All metrics reflect only real observed data from this local session.</p>
+      </div>
+      <span class="panel-icon">⌗</span>
+    </div>
+    <div style="margin-top:16px; display:grid; gap:10px;">
+      <div style="padding:12px 14px; background:#f8fbfa; border:1px solid #e0eeea; border-radius:8px;">
+        <strong style="display:block; color:#35495b; font-size:11px; margin-bottom:4px;">Data requirements</strong>
+        <p style="margin:0; color:#8793a1; font-size:11px; line-height:1.55;">
+          Supervised metrics (e.g. 99% accuracy) require multi-user fleet data (&gt;10,000 sessions) and verified attack traces. Run
+          <code style="background:#eef2f5; border-radius:3px; padding:1px 4px; font-size:10px;">python scripts/ml_pipeline.py --requirements</code> for details.
+        </p>
+      </div>
+      <div style="padding:12px 14px; background:#f8fbfa; border:1px solid #e0eeea; border-radius:8px;">
+        <strong style="display:block; color:#35495b; font-size:11px; margin-bottom:4px;">Storage &amp; retention</strong>
+        <p style="margin:0; color:#8793a1; font-size:11px; line-height:1.55;">
+          Stored in local SQLite WAL table with 30-day bounded retention. IP and UA values are pseudonymized before storage.
+        </p>
+      </div>
+      <div style="padding:12px 14px; background:#f8fbfa; border:1px solid #e0eeea; border-radius:8px;">
+        <strong style="display:block; color:#35495b; font-size:11px; margin-bottom:4px;">Timeline</strong>
+        <p style="margin:0; color:#8793a1; font-size:11px; line-height:1.55;">
+          {% if telemetry_summary.earliest_timestamp %}
+            Earliest: {{ telemetry_summary.earliest_timestamp }}<br>Latest: {{ telemetry_summary.latest_timestamp }}
+          {% else %}
+            No observations recorded yet in this session.
+          {% endif %}
+        </p>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+

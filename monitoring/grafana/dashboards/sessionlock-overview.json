@@ -1,0 +1,181 @@
+{
+  "dashboard": {
+    "title": "SessionLock Enterprise - Overview",
+    "tags": ["sessionlock", "overview"],
+    "timezone": "utc",
+    "panels": [
+      {
+        "id": 1,
+        "title": "Active Sessions",
+        "type": "stat",
+        "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+        "targets": [
+          {
+            "expr": "sessionlock_sessions_active",
+            "legendFormat": "Active Sessions",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "short",
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {"color": "green", "value": null},
+                {"color": "yellow", "value": 10000},
+                {"color": "red", "value": 50000}
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 2,
+        "title": "Risk Distribution",
+        "type": "piechart",
+        "gridPos": {"x": 6, "y": 0, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "sum by (risk_level) (sessionlock_sessions_risk_total)",
+            "legendFormat": "{{risk_level}}",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "mappings": [
+              {"type": "value", "options": {"low": {"color": "green", "index": 0}}},
+              {"type": "value", "options": {"medium": {"color": "yellow", "index": 1}}},
+              {"type": "value", "options": {"high": {"color": "orange", "index": 2}}},
+              {"type": "value", "options": {"critical": {"color": "red", "index": 3}}}
+            ]
+          }
+        }
+      },
+      {
+        "id": 3,
+        "title": "Decision Distribution (Last Hour)",
+        "type": "bargauge",
+        "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+        "targets": [
+          {
+            "expr": "sum by (decision) (rate(sessionlock_decisions_total[1h]))",
+            "legendFormat": "{{decision}}",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "title": "Session Creation Rate",
+        "type": "graph",
+        "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "rate(sessionlock_sessions_created_total[5m])",
+            "legendFormat": "Created/sec",
+            "refId": "A"
+          },
+          {
+            "expr": "rate(sessionlock_sessions_revoked_total[5m])",
+            "legendFormat": "Revoked/sec",
+            "refId": "B"
+          },
+          {
+            "expr": "rate(sessionlock_sessions_expired_total[5m])",
+            "legendFormat": "Expired/sec",
+            "refId": "C"
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "title": "API Request Rate",
+        "type": "graph",
+        "gridPos": {"x": 12, "y": 4, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "sum(rate(sessionlock_http_requests_total[5m])) by (handler)",
+            "legendFormat": "{{handler}}",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "title": "API Error Rate",
+        "type": "graph",
+        "gridPos": {"x": 0, "y": 12, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "sum(rate(sessionlock_http_requests_total{status=~\"5..\"}[5m])) by (handler) / sum(rate(sessionlock_http_requests_total[5m])) by (handler)",
+            "legendFormat": "{{handler}}",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percentunit",
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {"color": "green", "value": null},
+                {"color": "yellow", "value": 0.01},
+                {"color": "red", "value": 0.05}
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 7,
+        "title": "API Latency (p50, p95, p99)",
+        "type": "graph",
+        "gridPos": {"x": 12, "y": 12, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.50, sum(rate(sessionlock_http_request_duration_seconds_bucket[5m])) by (le, handler))",
+            "legendFormat": "p50",
+            "refId": "A"
+          },
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(sessionlock_http_request_duration_seconds_bucket[5m])) by (le, handler))",
+            "legendFormat": "p95",
+            "refId": "B"
+          },
+          {
+            "expr": "histogram_quantile(0.99, sum(rate(sessionlock_http_request_duration_seconds_bucket[5m])) by (le, handler))",
+            "legendFormat": "p99",
+            "refId": "C"
+          }
+        ]
+      },
+      {
+        "id": 8,
+        "title": "Top Risk Sessions",
+        "type": "table",
+        "gridPos": {"x": 0, "y": 20, "w": 24, "h": 8},
+        "targets": [
+          {
+            "expr": "topk(20, sessionlock_session_risk_score)",
+            "format": "table",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "align": "left"
+            }
+          }
+        }
+      }
+    ],
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "refresh": "30s"
+  }
+}

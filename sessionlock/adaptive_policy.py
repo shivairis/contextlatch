@@ -596,12 +596,3 @@ class AdaptivePolicyStore:
         except Exception:
             pass
         return events
-
-
-def create_adaptive_policy(
-    database_path: str = ":memory:",
-) -> AdaptivePolicyEngine:
-    """Factory function to create an AdaptivePolicyEngine with default storage."""
-    from .adaptive_policy import AdaptivePolicyEngine, AdaptivePolicyStore
-    store = AdaptivePolicyStore(database_path)
-    return AdaptivePolicyEngine(policy_store=store)

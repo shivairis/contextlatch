@@ -1,0 +1,77 @@
+{
+  "title": "Organizations",
+  "subtitle": "Manage organizations, members, and API keys",
+  "addOrganization": "Add Organization",
+  "tabs": {
+    "organizations": "Organizations",
+    "members": "Members",
+    "apiKeys": "API Keys"
+  },
+  "organizations": {
+    "title": "Organizations",
+    "description": "Manage your organizations and their settings",
+    "emptyTitle": "No organizations yet",
+    "emptyDesc": "Create your first organization to get started",
+    "createTitle": "Create Organization",
+    "createDesc": "Set up a new organization with region and data residency settings",
+    "columns": {
+      "name": "Name",
+      "slug": "Slug",
+      "region": "Region",
+      "dataResidency": "Data Residency",
+      "members": "Members",
+      "sessions": "Sessions",
+      "created": "Created",
+      "actions": "Actions"
+    }
+  },
+  "members": {
+    "title": "Members",
+    "description": "Manage organization members and their roles",
+    "inviteTitle": "Invite Member",
+    "inviteDesc": "Add a new member to this organization",
+    "email": "Email",
+    "role": "Role",
+    "invite": "Invite",
+    "columns": {
+      "name": "Name",
+      "email": "Email",
+      "role": "Role",
+      "joined": "Joined",
+      "actions": "Actions"
+    }
+  },
+  "apiKeys": {
+    "title": "API Keys",
+    "description": "Manage API keys for programmatic access",
+    "createTitle": "Create API Key",
+    "createDesc": "Generate a new API key with specific scopes",
+    "name": "Name",
+    "scopes": "Scopes",
+    "expiresAt": "Expires At",
+    "columns": {
+      "name": "Name",
+      "prefix": "Prefix",
+      "scopes": "Scopes",
+      "created": "Created",
+      "expires": "Expires",
+      "lastUsed": "Last Used",
+      "actions": "Actions"
+    }
+  },
+  "actions": {
+    "view": "View Details",
+    "manageMembers": "Manage Members",
+    "manageApiKeys": "Manage API Keys",
+    "changeRole": "Change Role",
+    "remove": "Remove",
+    "delete": "Delete",
+    "revoke": "Revoke"
+  },
+  "confirmDeleteOrg": "Are you sure you want to delete this organization? This action cannot be undone.",
+  "confirmRevokeKey": "Are you sure you want to revoke this API key?",
+  "name": "Name",
+  "slug": "Slug",
+  "region": "Region",
+  "dataResidency": "Data Residency"
+}

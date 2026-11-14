@@ -35,7 +35,7 @@ def run():
             }
         )
 
-        import legacy_flask_app as demo_app
+        import app as demo_app
 
         demo_app.app.config.update(TESTING=True)
         demo_app.session_lock.store = demo_app.SQLiteSessionStore(
@@ -61,7 +61,7 @@ def run():
             },
             follow_redirects=True,
         )
-        if login_response.status_code != 200 or b"Session overview" not in login_response.data:
+        if login_response.status_code != 200 or b"Session security overview" not in login_response.data:
             raise RuntimeError("The isolated password plus TOTP sign-in did not complete.")
 
         session_cookie = victim.get_cookie(demo_app.app.config["SESSION_COOKIE_NAME"])

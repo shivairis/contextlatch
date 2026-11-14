@@ -1,0 +1,72 @@
+{
+  "title": "Settings",
+  "subtitle": "Manage your account settings and preferences",
+  "tabs": {
+    "profile": "Profile",
+    "security": "Security",
+    "preferences": "Preferences",
+    "notifications": "Notifications"
+  },
+  "profile": {
+    "title": "Profile",
+    "description": "Manage your personal information",
+    "name": "Name",
+    "email": "Email"
+  },
+  "security": {
+    "passwordTitle": "Change Password",
+    "passwordDescription": "Update your account password",
+    "currentPassword": "Current Password",
+    "newPassword": "New Password",
+    "confirmPassword": "Confirm New Password",
+    "changePassword": "Change Password",
+    "totpTitle": "Two-Factor Authentication (TOTP)",
+    "totpDescription": "Add an extra layer of security with time-based one-time passwords",
+    "totpStatus": "TOTP Status",
+    "totpEnabled": "Enabled",
+    "totpDisabled": "Disabled",
+    "enableTotp": "Enable TOTP",
+    "disableTotp": "Disable TOTP",
+    "totpSecret": "Scan this QR code or enter the secret key in your authenticator app",
+    "totpCode": "TOTP Code",
+    "verifyEnable": "Verify & Enable",
+    "webauthnTitle": "WebAuthn / Passkeys",
+    "webauthnDescription": "Manage your security keys and passkeys for passwordless authentication",
+    "webauthnStatus": "WebAuthn Status",
+    "webauthnEnabled": "Enabled",
+    "webauthnDisabled": "Disabled",
+    "addKey": "Add Security Key",
+    "manageKeys": "Manage Keys"
+  },
+  "preferences": {
+    "themeTitle": "Theme",
+    "themeDescription": "Choose your preferred color theme",
+    "languageTitle": "Language",
+    "languageDescription": "Select your preferred language",
+    "selectLanguage": "Select Language",
+    "sessionTitle": "Session Preferences",
+    "sessionDescription": "Configure your session behavior",
+    "autoRefresh": "Auto Refresh",
+    "autoRefreshDesc": "Automatically refresh data periodically",
+    "compactMode": "Compact Mode",
+    "compactModeDesc": "Use compact layout for more content"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "description": "Configure which notifications you receive",
+    "securityAlerts": "Security Alerts",
+    "securityAlertsDesc": "Receive alerts for high-risk sessions and threats",
+    "complianceReports": "Compliance Reports",
+    "complianceReportsDesc": "Get notified when compliance reports are ready",
+    "threatIntel": "Threat Intelligence",
+    "threatIntelDesc": "Alerts for new threat intelligence matches",
+    "sessionEvents": "Session Events",
+    "sessionEventsDesc": "Notifications for session step-ups and revocations",
+    "weeklySummary": "Weekly Summary",
+    "weeklySummaryDesc": "Receive a weekly security summary report"
+  },
+  "profileUpdated": "Profile updated successfully",
+  "passwordChanged": "Password changed successfully",
+  "totpEnabled": "TOTP enabled successfully",
+  "error": "An error occurred"
+}

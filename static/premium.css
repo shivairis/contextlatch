@@ -1,0 +1,216 @@
+/* ================================================================
+   premium.css — ContextLatch premium light-theme polish
+   All rules are SCOPED to specific components.
+   Nothing here sets a blanket colour on div/span/p.
+   ================================================================ */
+
+/* ── Google Font import ─────────────────────────────────────── */
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600&display=swap');
+
+/* ── CSS custom properties ──────────────────────────────────── */
+:root {
+  --page:      #f0f4f8;
+  --surface:   #ffffff;
+  --shadow:    0 2px 8px rgba(20, 43, 64, 0.06);
+  --radius:    10px;
+  --accent:    #208e7b;
+  --accent-h:  #187d6c;
+}
+
+/* ── Base ───────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Remove default link underlines inside the app */
+a { text-decoration: none; }
+
+/* ── Login page ─────────────────────────────────────────────── */
+.login-page {
+  background: #f0f4f8;
+}
+
+.login-panel {
+  background: #ffffff;
+  box-shadow: 2px 0 24px rgba(20, 43, 64, 0.04) inset;
+}
+
+/* Heading inside the right panel */
+.login-form-wrap h2 {
+  font-family: 'Manrope', sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  color: #1a2534;
+}
+
+.login-subtitle {
+  color: #7c8998;
+  font-size: 13px;
+}
+
+.login-kicker {
+  color: #258b79;
+}
+
+/* ── Login inputs ────────────────────────────────────────────── */
+.input-wrap {
+  border-radius: 8px;
+  border-color: #d8e1e9;
+  background: #fafcfd;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.input-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(32, 142, 123, 0.12);
+  background: #ffffff;
+}
+
+/* Larger, centered OTP input */
+.verify-input-wrap input {
+  font-family: 'Manrope', ui-monospace, monospace;
+  font-size: 22px !important;
+  font-weight: 700;
+  letter-spacing: 6px;
+  text-align: center;
+  color: #1a2534 !important;
+}
+
+.verify-input-wrap input::placeholder {
+  letter-spacing: 4px;
+  color: #c0cad4;
+}
+
+.verify-input-wrap {
+  height: 56px !important;
+  border-radius: 10px;
+  border: 2px solid #d8e1e9;
+}
+
+.verify-input-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(32, 142, 123, 0.12);
+}
+
+/* ── Primary button ──────────────────────────────────────────── */
+.button-primary {
+  background: linear-gradient(135deg, #208e7b 0%, #187d6c 100%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 9px;
+  font-weight: 600;
+  box-shadow: 0 3px 12px rgba(32, 142, 123, 0.28);
+  transition: box-shadow 0.2s, transform 0.15s;
+}
+
+.button-primary:hover {
+  background: linear-gradient(135deg, #187d6c 0%, #136b5c 100%) !important;
+  box-shadow: 0 5px 18px rgba(32, 142, 123, 0.38);
+  transform: translateY(-1px);
+}
+
+.button-primary span {
+  color: #ffffff !important;
+}
+
+/* ── Error box ───────────────────────────────────────────────── */
+.form-error {
+  background: #fff5f5;
+  border: 1px solid #fed7d7;
+  border-radius: 8px;
+  color: #c53030;
+  font-size: 12px;
+  line-height: 1.55;
+  padding: 10px 13px;
+  margin-bottom: 18px;
+}
+
+/* ── Demo / hint box ─────────────────────────────────────────── */
+.demo-credentials {
+  background: #f0faf8;
+  border: 1px solid #c6e8e3;
+  border-radius: 9px;
+}
+
+.demo-credentials strong {
+  color: #1a5c52;
+  font-size: 11px;
+}
+
+.demo-credentials p {
+  color: #4a7a74;
+  font-size: 11px;
+  line-height: 1.55;
+  margin: 5px 0 0;
+}
+
+.demo-credentials code {
+  background: #dff0ed;
+  color: #1b5e54;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 11px;
+}
+
+.demo-icon {
+  background: #d0ece9;
+  color: #1b6e63;
+}
+
+/* ── Assurance row ───────────────────────────────────────────── */
+.login-assurance {
+  color: #9aa4b2;
+  font-size: 10px;
+  margin-top: 20px;
+}
+
+.lock-icon { color: var(--accent); }
+
+/* ── Flow card steps (login story) ──────────────────────────── */
+.flow-card {
+  border: 1px solid rgba(186, 211, 218, 0.18);
+  background: rgba(225, 240, 244, 0.06);
+}
+
+/* ── Dashboard / app shell ───────────────────────────────────── */
+.app-page { background: var(--page); }
+
+.sidebar {
+  background: var(--surface);
+  border-right: 1px solid #e4eaf0;
+}
+
+.topbar {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid #e8edf2;
+}
+
+.metric-card,
+.panel {
+  background: var(--surface);
+  border: 1px solid #e8edf1;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.app-footer {
+  background: transparent;
+  border-top: 1px solid #e8edf2;
+}
+
+/* ── Nav links ───────────────────────────────────────────────── */
+.nav-link.active {
+  background: #ebf6f3;
+  color: #188977;
+  font-weight: 600;
+}
+
+/* ── Reveal button on login (no underline) ───────────────────── */
+.reveal-button {
+  text-decoration: none;
+  color: #728194;
+}

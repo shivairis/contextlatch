@@ -473,11 +473,6 @@ class AnalyticsEngine:
         return self._export_csv(records)
 
 
-def create_analytics_engine(config: Optional[Dict[str, Any]] = None) -> AnalyticsEngine:
-    """Factory function to create an AnalyticsEngine with optional config."""
-    return AnalyticsEngine(config)
-
-
 class AnalyticsAPI:
     """RESTful API endpoints for analytics."""
     
