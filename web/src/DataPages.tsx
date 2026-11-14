@@ -1,6 +1,7 @@
 import { FormEvent, ReactNode, useEffect, useState } from 'react';
 
-export type PageKey = 'overview' | 'sessions' | 'evidence' | 'events' | 'analytics' | 'model' | 'organization' | 'policy';
+export type PageKey = 'overview' | 'sessions' | 'evidence' | 'events' | 'analytics' | 'model' | 'organization' | 'policy' 
+  | 'compliance' | 'webauthn' | 'integrations' | 'threat-intel' | 'device-fingerprint' | 'ml-profiling' | 'explainable-ai' | 'automl' | 'adaptive-policy';
 export const PAGE_META: Record<PageKey, { title: string; subtitle: string; endpoint: string }> = {
   overview: { title: 'Overview', subtitle: 'Current session decision and observed context.', endpoint: '/api/dashboard' },
   sessions: { title: 'Sessions', subtitle: 'Authenticated sessions and their server-recorded state.', endpoint: '/api/sessions' },
@@ -10,6 +11,15 @@ export const PAGE_META: Record<PageKey, { title: string; subtitle: string; endpo
   model: { title: 'Live ML model', subtitle: 'Research model output is visible in the console; the sensitive-action hold is narrowly gated and remains experimental.', endpoint: '/api/model/status' },
   organization: { title: 'Organization security', subtitle: 'Manage business units, members, and roles from one organization console.', endpoint: '/api/org/portfolio' },
   policy: { title: 'Risk policy', subtitle: 'Persistent decision thresholds and context-signal weights.', endpoint: '/api/policy' },
+  compliance: { title: 'Compliance & Privacy', subtitle: 'GDPR/CCPA data subject rights, consent management, and regulatory reporting.', endpoint: '/api/v2/compliance/subjects' },
+  webauthn: { title: 'Passkeys & WebAuthn', subtitle: 'Manage FIDO2/WebAuthn credentials, passkeys, and cross-device authentication.', endpoint: '/api/v2/webauthn/credentials' },
+  integrations: { title: 'SIEM & Integrations', subtitle: 'Configure Splunk, Elastic, Datadog, webhook, and custom integrations.', endpoint: '/api/v2/integrations' },
+  'threat-intel': { title: 'Threat Intelligence', subtitle: 'IP reputation, domain intelligence, and real-time threat feeds.', endpoint: '/api/v2/threat-intel/check' },
+  'device-fingerprint': { title: 'Device Fingerprinting', subtitle: 'Browser fingerprinting, device trust scoring, and anomaly detection.', endpoint: '/api/v2/device/fingerprint' },
+  'ml-profiling': { title: 'Behavioral Profiling', subtitle: 'User behavioral baselines, keystroke dynamics, and mouse biometrics.', endpoint: '/api/v2/ml/profile' },
+  'explainable-ai': { title: 'Explainable AI', subtitle: 'SHAP values, feature importance, and model decision transparency.', endpoint: '/api/v2/ml/explain' },
+  'automl': { title: 'AutoML Pipeline', subtitle: 'Automated model training, validation, and deployment.', endpoint: '/api/v2/ml/automl' },
+  'adaptive-policy': { title: 'Adaptive Policy', subtitle: 'Dynamic risk thresholds, contextual policies, and ML-driven decisions.', endpoint: '/api/v2/policy/adaptive' },
 };
 
 type EventRecord = { event_id: number; created_at: number; event_type: string; decision: string | null; score: number | null; detail: Record<string, unknown> };
@@ -280,6 +290,144 @@ export function DataPage({ page, data, notice, onRefresh, onRevoke, onSavePolicy
         {draft.route_rules.length === 0 && <p className="data-source-note">No custom rules are set. Read requests use normal sensitivity; write requests default to high, with sensitive built-in actions at critical.</p>}
       </Panel>
       <p className="data-source-note">Saving policy requires a recent authenticator check. The drift score is computed from the signals observed on each request using these weights; thresholds map that score to a policy outcome. Updates are recorded in the event timeline and are isolated to the signed-in organization.</p></>;
+  }
+
+  if (page === 'compliance') {
+    const subjects = asArray<Record<string, unknown>>(payload.subjects);
+    const requests = asArray<Record<string, unknown>>(payload.requests);
+    const consentRecords = asArray<Record<string, unknown>>(payload.consent);
+    const [activeTab, setActiveTab] = useState<'subjects' | 'requests' | 'consent' | 'reports'>('subjects');
+    return <><Heading eyebrow="REGULATORY COMPLIANCE" title="Data privacy & compliance" detail="GDPR, CCPA, LGPD data subject rights management. All operations are audit-logged." action={<div className="tab-group"><button className={`tab ${activeTab==='subjects'?'active':''}`} onClick={()=>setActiveTab('subjects')}>Data Subjects</button><button className={`tab ${activeTab==='requests'?'active':''}`} onClick={()=>setActiveTab('requests')}>DSR Requests</button><button className={`tab ${activeTab==='consent'?'active':''}`} onClick={()=>setActiveTab('consent')}>Consent Records</button><button className={`tab ${activeTab==='reports'?'active':''}`} onClick={()=>setActiveTab('reports')}>Compliance Reports</button></div>}/>
+      {activeTab === 'subjects' && <><Panel title="Data subjects" detail="Individuals whose personal data is processed by this organization."><DataTable minWidth={900}><thead><tr><th>SUBJECT ID</th><th>EMAIL</th><th>STATUS</th><th>REGULATIONS</th><th>CREATED</th><th>ACTIONS</th></tr></thead><tbody>{subjects.map(s=>{const subj=s as Record<string,unknown>;return <tr key={String(subj.subject_id)}><td><strong>{String(subj.subject_id)}</strong></td><td>{String(subj.email)}</td><td><span className={`data-badge ${String(subj.status)}`}>{String(subj.status)}</span></td><td>{asArray<string>(subj.regulations).join(', ')||'—'}</td><td>{fmt(subj.created_at)}</td><td><button className="button button-secondary" onClick={()=>{}}>View</button></td></tr>})}</tbody></DataTable></Panel></>}
+      {activeTab === 'requests' && <><Panel title="Data subject requests (DSR)" detail="Access, rectification, erasure, portability, and restriction requests."><DataTable minWidth={1000}><thead><tr><th>REQUEST ID</th><th>SUBJECT</th><th>TYPE</th><th>REGULATION</th><th>STATUS</th><th>CREATED</th><th>DUE DATE</th><th>ACTIONS</th></tr></thead><tbody>{requests.map(r=>{const req=r as Record<string,unknown>;return <tr key={String(req.request_id)}><td>{String(req.request_id)}</td><td>{String(req.subject_email)}</td><td><span className="data-badge">{String(req.request_type)}</span></td><td>{String(req.regulation)}</td><td><span className={`data-badge ${String(req.status)}`}>{String(req.status)}</span></td><td>{fmt(req.created_at)}</td><td>{fmt(req.due_date)}</td><td><button className="button button-secondary" onClick={()=>{}}>Process</button></td></tr>})}</tbody></DataTable></Panel></>}
+      {activeTab === 'consent' && <><Panel title="Consent records" detail="Granular consent tracking per data category and legal basis."><DataTable minWidth={1000}><thead><tr><th>SUBJECT</th><th>CATEGORY</th><th>LEGAL BASIS</th><th>GRANTED</th><th>WITHDRAWN</th><th>VERSION</th></tr></thead><tbody>{consentRecords.map(c=>{const con=c as Record<string,unknown>;return <tr key={String(con.record_id)}><td>{String(con.subject_email)}</td><td>{String(con.category)}</td><td>{String(con.legal_basis)}</td><td>{fmt(con.granted_at)}</td><td>{con.withdrawn_at?fmt(con.withdrawn_at):'Active'}</td><td>{String(con.version)}</td></tr>})}</tbody></DataTable></Panel></>}
+      {activeTab === 'reports' && <><Panel title="Compliance reports" detail="Automated regulatory reports for auditors and regulators."><div className="data-two-column"><Panel title="GDPR Article 30 Record"><div className="stat-list"><Stat label="Processing activities" value={num(payload.activities_count)}"/><Stat label="Data categories" value={num(payload.categories_count)}"/><Stat label="Third countries" value={num(payload.countries_count)}"/></div></Panel><Panel title="CCPA Metrics"><div className="stat-list"><Stat label="Access requests (30d)" value={num(payload.access_requests)}"/><Stat label="Deletion requests (30d)" value={num(payload.delete_requests)}"/><Stat label="Opt-out requests (30d)" value={num(payload.optout_requests)}"/></div></Panel></div></Panel></>}
+    </>;
+  }
+
+  if (page === 'webauthn') {
+    const credentials = asArray<Record<string, unknown>>(payload.credentials);
+    const [registering, setRegistering] = useState(false);
+    const [registerOptions, setRegisterOptions] = useState<Record<string, unknown> | null>(null);
+    const [authOptions, setAuthOptions] = useState<Record<string, unknown> | null>(null);
+    const registerCredential = async () => {
+      if (!window.PublicKeyCredential) return alert('WebAuthn not supported');
+      try {
+        const opts = await fetch('/api/v2/webauthn/registration/options', {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:snapshot?.account})}).then(r=>r.json());
+        setRegisterOptions(opts);
+        const cred = await navigator.credentials.create({publicKey:opts});
+        await fetch('/api/v2/webauthn/registration/verify',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:cred})});
+        setRegistering(false); onRefresh();
+      } catch (e) { alert('Registration failed: '+e); }
+    };
+    const authenticateCredential = async () => {
+      if (!window.PublicKeyCredential) return alert('WebAuthn not supported');
+      try {
+        const opts = await fetch('/api/v2/webauthn/authentication/options', {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'}}).then(r=>r.json());
+        setAuthOptions(opts);
+        const assertion = await navigator.credentials.get({publicKey:opts});
+        await fetch('/api/v2/webauthn/authentication/verify',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({assertion})});
+        alert('Authentication successful');
+      } catch (e) { alert('Authentication failed: '+e); }
+    };
+    return <><Heading eyebrow="FIDO2 / WEBAUTHN" title="Passkeys & hardware keys" detail="Manage discoverable credentials (passkeys) and security keys. Registration requires authenticator verification." action={<div><button className="button button-primary" onClick={()=>setRegistering(true)}>Register new credential</button><button className="button button-secondary" onClick={authenticateCredential}>Test authentication</button></div>}/>
+      {registering && registerOptions && <Panel title="Register credential — touch your security key or use platform authenticator"><div className="data-source-note">Follow your browser prompt to create a passkey.</div><button className="button button-primary" onClick={registerCredential}>Complete registration</button><button className="button button-secondary" onClick={()=>setRegistering(false)}>Cancel</button></Panel>}
+      <Panel title="Registered credentials" detail="Discoverable credentials (passkeys) sync across devices via platform provider (iCloud Keychain, Google Password Manager, etc.). Security keys are hardware-bound."><DataTable minWidth={900}><thead><tr><th>CREDENTIAL ID</th><th>TYPE</th><th>NAME</th><th>SIGN COUNT</th><th>LAST USED</th><th>TRANSPORTS</th><th>ACTIONS</th></tr></thead><tbody>{credentials.map(c=>{const cred=c as Record<string,unknown>;return <tr key={String(cred.credential_id)}><td><code>{String(cred.credential_id).slice(0,32)}…</code></td><td>{String(cred.type)}</td><td>{String(cred.name||'—')}</td><td>{num(cred.sign_count)}</td><td>{cred.last_used?fmt(cred.last_used):'Never'}</td><td>{asArray<string>(cred.transports).join(', ')}</td><td><button className="button button-danger" onClick={()=>{}}>Revoke</button></td></tr>})}</tbody></DataTable></Panel>
+    </>;
+  }
+
+  if (page === 'integrations') {
+    const integrations = asArray<Record<string, unknown>>(payload.integrations);
+    const [testing, setTesting] = useState<string|null>(null);
+    const testIntegration = async (id: string) => {
+      setTesting(id);
+      try {
+        await fetch(`/api/v2/integrations/${id}/test`, {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'}});
+        alert('Test event sent successfully');
+      } catch (e) { alert('Test failed: '+e); }
+      finally { setTesting(null); }
+    };
+    return <><Heading eyebrow="SIEM & EXTERNAL INTEGRATIONS" title="Security integrations" detail="Forward audit events and security alerts to Splunk, Elastic, Datadog, webhooks, and custom endpoints." action={<button className="button button-primary" onClick={()=>{}}>Add integration</button>}/>
+      <Panel title="Configured integrations" detail="Each integration receives signed, tamper-evident events. Failed deliveries are retried with exponential backoff."><DataTable minWidth={1000}><thead><tr><th>NAME</th><th>TYPE</th><th>STATUS</th><th>EVENTS (24h)</th><th>LAST DELIVERY</th><th>SUCCESS RATE</th><th>ACTIONS</th></tr></thead><tbody>{integrations.map(i=>{const int=i as Record<string,unknown>;return <tr key={String(int.id)}><td><strong>{String(int.name)}</strong></td><td><span className="data-badge">{String(int.type)}</span></td><td><span className={`data-badge ${String(int.status)}`}>{String(int.status)}</span></td><td>{num(int.events_24h)}</td><td>{int.last_delivery?fmt(int.last_delivery):'Never'}</td><td>{num(int.success_rate).toFixed(1)}%</td><td><button className="button button-secondary" disabled={testing===int.id} onClick={()=>testIntegration(String(int.id))}>{testing===int.id?'Testing…':'Test'}</button></td></tr>})}</tbody></DataTable></Panel>
+      <Panel title="Integration types supported" detail=""><div className="feature-chips">{"Splunk HEC,Elastic Bulk API,Datadog Logs,Generic Webhook,Syslog RFC5424,CloudWatch Logs,Azure Monitor,GCP Cloud Logging".split(',').map(t=><span key={t}>{t}</span>)}</div></Panel>
+    </>;
+  }
+
+  if (page === 'threat-intel') {
+    const [query, setQuery] = useState('');
+    const [result, setResult] = useState<Record<string,unknown>|null>(null);
+    const [loading, setLoading] = useState(false);
+    const checkThreat = async () => {
+      if (!query.trim()) return;
+      setLoading(true);
+      try {
+        const res = await fetch('/api/v2/threat-intel/check', {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({query})});
+        setResult(await res.json());
+      } catch (e) { alert('Check failed: '+e); }
+      finally { setLoading(false); }
+    };
+    return <><Heading eyebrow="THREAT INTELLIGENCE" title="IP & domain reputation" detail="Real-time threat feeds, IP reputation, domain intelligence, and IOC matching." action={<div><input placeholder="IP address, domain, or hash" value={query} onChange={e=>setQuery(e.target.value)} style={{flex:1,maxWidth:300}}/><button className="button button-primary" onClick={checkThreat} disabled={loading}>{loading?'Checking…':'Check'}</button></div>}/>
+      {result && <Panel title="Threat intelligence result"><DataTable minWidth={800}><thead><tr><th>INDICATOR</th><th>TYPE</th><th>REPUTATION</th><th>THREAT TYPES</th><th>CONFIDENCE</th><th>FIRST SEEN</th><th>LAST SEEN</th></tr></thead><tbody><tr><td><code>{String(result.indicator||query)}</code></td><td>{String(result.type)}</td><td><span className={`data-badge ${String(result.reputation||'unknown')}`}>{String(result.reputation||'unknown')}</span></td><td>{asArray<string>(result.threat_types).join(', ')||'—'}</td><td>{num(result.confidence)}%</td><td>{result.first_seen?fmt(result.first_seen):'—'}</td><td>{result.last_seen?fmt(result.last_seen):'—'}</td></tr></tbody></DataTable></Panel>}
+      <Panel title="Threat feed sources" detail="Aggregated from multiple commercial and open-source feeds."><div className="feature-chips">{"AbuseIPDB,AlienVault OTX,IBM X-Force,VirusTotal,URLhaus,Spamhaus,Firehol,Custom STIX/TAXII".split(',').map(t=><span key={t}>{t}</span>)}</div></Panel>
+    </>;
+  }
+
+  if (page === 'device-fingerprint') {
+    const fingerprint = asRecord(payload.fingerprint);
+    const history = asArray<Record<string, unknown>>(payload.history);
+    return <><Heading eyebrow="DEVICE FINGERPRINTING" title="Browser & device identity" detail="Canvas, WebGL, audio, font, and behavioral fingerprinting. Trust scores computed from stability and uniqueness." action={<button className="button button-secondary" onClick={onRefresh}>Re-fingerprint</button>}/>
+      <Panel title="Current fingerprint" detail="Collected via client-side sensor (requires ContextLatchSensor)."><DataTable minWidth={800}><thead><tr><th>COMPONENT</th><th>VALUE</th><th>ENTROPY</th><th>STABILITY</th></tr></thead><tbody>{Object.entries(fingerprint.components||{}).map(([k,v])=>{const comp=v as Record<string,unknown>;return <tr key={k}><td>{k.replaceAll('_',' ')}</td><td><code>{String(comp.value||'').slice(0,60)}</code></td><td>{num(comp.entropy)} bits</td><td>{num(comp.stability)*100}%</td></tr>})}</tbody></DataTable></Panel>
+      <div className="data-two-column"><Panel title="Trust score"><div className="metric-card"><div className="metric-value">{num(fingerprint.trust_score).toFixed(1)} / 100</div><p>{num(fingerprint.trust_score)>=80?'Trusted device':num(fingerprint.trust_score)>=50?'Review recommended':'High risk — challenge required'}</p></div></Panel><Panel title="Fingerprint history" detail="Previous fingerprints for this session/account."><DataTable minWidth={600}><thead><tr><th>TIME</th><th>TRUST</th><th>MATCH</th><th>COMPONENTS</th></tr></thead><tbody>{history.map(h=>{const hi=h as Record<string,unknown>;return <tr key={String(hi.timestamp)}><td>{fmt(hi.timestamp)}</td><td>{num(hi.trust_score).toFixed(1)}</td><td>{hi.match===true?'✓ Match':hi.match===false?'✗ Mismatch':'New'}</td><td>{num(hi.components_count)}</td></tr>})}</tbody></DataTable></Panel></div>
+    </>;
+  }
+
+  if (page === 'ml-profiling') {
+    const profile = asRecord(payload.profile);
+    const sessions = asArray<Record<string, unknown>>(payload.sessions);
+    const anomalies = asArray<Record<string, unknown>>(payload.anomalies);
+    return <><Heading eyebrow="BEHAVIORAL PROFILING" title="User behavior analytics" detail="Keystroke dynamics, mouse movements, navigation patterns, and session rhythm. Continuous authentication via behavioral biometrics." action={<button className="button button-secondary" onClick={onRefresh}>Refresh profile</button>}/>
+      <div className="data-kpi-grid four"><Kpi label="PROFILE STATUS" value={String(profile.status||'building')} detail={profile.status==='ready'?'Active profiling':'Building baseline'}/><Kpi label="SESSIONS ANALYZED" value={num(profile.session_count)} detail="Distinct authenticated sessions"/><Kpi label="ANOMALY RATE" value={num(profile.anomaly_rate)*100} detail="Sessions with behavioral deviation"/><Kpi label="CONFIDENCE" value={num(profile.confidence)*100} detail="Model confidence in baseline"/></div>
+      <Panel title="Behavioral features" detail="Continuous authentication signals collected during active sessions."><DataTable minWidth={800}><thead><tr><th>FEATURE</th><th>BASELINE</th><th>CURRENT SESSION</th><th>DEVIATION</th><th>WEIGHT</th></tr></thead><tbody>{Object.entries(profile.features||{}).map(([k,v])=>{const f=v as Record<string,unknown>;return <tr key={k}><td>{k.replaceAll('_',' ')}</td><td>{String(f.baseline)}</td><td>{String(f.current)}</td><td><span className={`data-badge ${num(f.deviation)>0.5?'attention':num(f.deviation)>0.2?'warning':'verified'}`}>{(num(f.deviation)*100).toFixed(1)}%</span></td><td>{(num(f.weight)*100).toFixed(1)}%</td></tr>})}</tbody></DataTable></Panel>
+      <Panel title="Recent behavioral anomalies" detail="Sessions where behavioral patterns deviated significantly from baseline."><DataTable minWidth={900}><thead><tr><th>SESSION</th><th>TIME</th><th>ANOMALY SCORE</th><th>TOP DEVIATIONS</th><th>ACTION</th></tr></thead><tbody>{anomalies.map(a=>{const an=a as Record<string,unknown>;return <tr key={String(an.session_id)}><td>{String(an.session_id).slice(0,12)}</td><td>{fmt(an.timestamp)}</td><td>{(num(an.score)*100).toFixed(1)}%</td><td>{asArray<string>(an.deviations).join(', ')}</td><td><span className="data-badge">{String(an.action||'logged')}</span></td></tr>})}</tbody></DataTable></Panel>
+    </>;
+  }
+
+  if (page === 'explainable-ai') {
+    const explanation = asRecord(payload.explanation);
+    const shapValues = asArray<Record<string, unknown>>(payload.shap_values);
+    const featureImportance = asArray<Record<string, unknown>>(payload.feature_importance);
+    const [selectedModel, setSelectedModel] = useState('ensemble');
+    return <><Heading eyebrow="EXPLAINABLE AI" title="Model transparency & SHAP" detail="SHAP values, feature importance, decision paths, and counterfactual explanations for every ML decision." action={<div className="tab-group"><button className={`tab ${selectedModel==='ensemble'?'active':''}`} onClick={()=>setSelectedModel('ensemble')}>Ensemble (IF+LOF)</button><button className={`tab ${selectedModel==='iam-ueba'?'active':''}`} onClick={()=>setSelectedModel('iam-ueba')}>IAM-UEBA</button><button className={`tab ${selectedModel==='adaptive'?'active':''}`} onClick={()=>setSelectedModel('adaptive')}>Adaptive Policy</button></div>}/>
+      <Panel title={`SHAP explanation — ${selectedModel}`} detail="SHAP (SHapley Additive exPlanations) shows each feature's contribution to the anomaly score."><DataTable minWidth={800}><thead><tr><th>FEATURE</th><th>VALUE</th><th>SHAP VALUE</th><th>IMPACT</th><th>DIRECTION</th></tr></thead><tbody>{shapValues.map(sv=>{const s=sv as Record<string,unknown>;return <tr key={String(s.feature)}><td>{String(s.feature).replaceAll('_',' ')}</td><td>{String(s.value)}</td><td>{num(s.shap_value).toFixed(4)}</td><td><span className={`data-badge ${num(s.shap_value)>0?'amber':'green'}`}>{num(s.shap_value)>0?'Increases risk':'Decreases risk'}</span></td><td>{num(s.shap_value)>0?'▲':'▼'}</td></tr>})}</tbody></DataTable></Panel>
+      <div className="data-two-column"><Panel title="Global feature importance"><DataTable minWidth={500}><thead><tr><th>FEATURE</th><th>IMPORTANCE</th><th>RANK</th></tr></thead><tbody>{featureImportance.map((fi,i)=>{const f=fi as Record<string,unknown>;return <tr key={String(f.feature)}><td>{String(f.feature).replaceAll('_',' ')}</td><td>{(num(f.importance)*100).toFixed(1)}%</td><td>#{i+1}</td></tr>})}</tbody></DataTable></Panel><Panel title="Decision path" detail="How the model reached this conclusion."><div className="stat-list"><Stat label="Base rate" value={num(explanation.base_rate).toFixed(3)}"/><Stat label="Final score" value={num(explanation.final_score).toFixed(3)}"/><Stat label="Threshold" value={num(explanation.threshold).toFixed(3)}"/><Stat label="Decision" value={explanation.decision||'ALLOW'}"/></div></Panel></div>
+    </>;
+  }
+
+  if (page === 'automl') {
+    const pipelines = asArray<Record<string, unknown>>(payload.pipelines);
+    const [running, setRunning] = useState<string|null>(null);
+    const runPipeline = async (id: string) => {
+      setRunning(id);
+      try {
+        await fetch(`/api/v2/ml/automl/${id}/run`, {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'}});
+        alert('Pipeline started'); onRefresh();
+      } catch (e) { alert('Failed: '+e); }
+      finally { setRunning(null); }
+    };
+    return <><Heading eyebrow="AUTOML PIPELINE" title="Automated ML lifecycle" detail="Automated feature engineering, model selection, hyperparameter tuning, validation, and deployment." action={<button className="button button-primary" onClick={()=>{}}>Create pipeline</button>}/>
+      <Panel title="Configured pipelines" detail="Each pipeline manages a complete ML lifecycle for a specific detection task."><DataTable minWidth={1000}><thead><tr><th>NAME</th><th>TASK</th><th>STATUS</th><th>BEST MODEL</th><th>BEST SCORE</th><th>LAST RUN</th><th>ACTIONS</th></tr></thead><tbody>{pipelines.map(p=>{const pipe=p as Record<string,unknown>;return <tr key={String(pipe.id)}><td><strong>{String(pipe.name)}</strong></td><td>{String(pipe.task)}</td><td><span className={`data-badge ${String(pipe.status)}`}>{String(pipe.status)}</span></td><td>{String(pipe.best_model||'—')}</td><td>{num(pipe.best_score).toFixed(3)}</td><td>{pipe.last_run?fmt(pipe.last_run):'Never'}</td><td><button className="button button-secondary" disabled={running===pipe.id} onClick={()=>runPipeline(String(pipe.id))}>{running===pipe.id?'Running…':'Run'}</button></td></tr>})}</tbody></DataTable></Panel>
+      <Panel title="AutoML capabilities" detail=""><div className="feature-chips">{"Feature engineering,Model selection (XGBoost,LightGBM,CatBoost,RF,HistGradientBoosting),Hyperparameter optimization (Optuna),Cross-validation,Model validation (drift,stability,fairness),A/B deployment,Automated retraining".split(',').map(t=><span key={t}>{t}</span>)}</div></Panel>
+    </>;
+  }
+
+  if (page === 'adaptive-policy') {
+    const policy = asRecord(payload.policy);
+    const contextRules = asArray<Record<string, unknown>>(payload.context_rules);
+    const [editing, setEditing] = useState<string|null>(null);
+    return <><Heading eyebrow="ADAPTIVE POLICY ENGINE" title="Dynamic risk policies" detail="Context-aware policies that adapt based on threat intelligence, behavioral profiling, time-of-day, geo-location, and ML scores." action={<button className="button button-primary" onClick={()=>{}}>Add context rule</button>}/>
+      <Panel title="Active adaptive policy" detail="Base policy is modified by contextual rules in real-time."><DataTable minWidth={800}><thead><tr><th>PARAMETER</th><th>BASE VALUE</th><th>CURRENT VALUE</th><th>MODIFIER</th></tr></thead><tbody>{Object.entries(policy.parameters||{}).map(([k,v])=>{const p=v as Record<string,unknown>;return <tr key={k}><td>{k.replaceAll('_',' ')}</td><td>{String(p.base)}</td><td><strong>{String(p.current)}</strong></td><td>{p.modifier?`${p.modifier>0?'+':''}${p.modifier}`:'—'}</td></tr>})}</tbody></DataTable></Panel>
+      <Panel title="Contextual rules" detail="Rules that modify policy based on context. Evaluated in order; first match wins."><DataTable minWidth={1000}><thead><tr><th>NAME</th><th>CONDITION</th><th>ACTIONS</th><th>PRIORITY</th><th>ENABLED</th><th>LAST MATCHED</th></tr></thead><tbody>{contextRules.map(r=>{const rule=r as Record<string,unknown>;return <tr key={String(rule.id)}><td><strong>{String(rule.name)}</strong></td><td>{String(rule.condition)}</td><td>{asArray<string>(rule.actions).join('; ')}</td><td>{num(rule.priority)}</td><td><span className={`data-badge ${rule.enabled?'verified':'info'}`}>{rule.enabled?'Active':'Inactive'}</span></td><td>{rule.last_matched?fmt(rule.last_matched):'Never'}</td></tr>})}</tbody></DataTable></Panel>
+    </>;
   }
 
   return <><Heading eyebrow="SESSION INTEGRITY" title="Session overview" detail="The overview is provided by the live dashboard endpoint."/><Panel title="No overview data"><Empty>Refresh the session view.</Empty></Panel></>;
