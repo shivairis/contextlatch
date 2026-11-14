@@ -13,3 +13,4 @@ dist/
 .continue/
 .next/
 frontend/.next/
+data/
