@@ -1,0 +1,50 @@
+{
+  "title": "WebAuthn",
+  "subtitle": "Manage passkeys and security keys for passwordless authentication",
+  "addCredential": "Add Credential",
+  "tabs": {
+    "credentials": "Credentials",
+    "register": "Register New",
+    "authenticate": "Authenticate"
+  },
+  "credentials": {
+    "title": "Registered Credentials",
+    "description": "Manage your WebAuthn credentials (passkeys and security keys)",
+    "emptyTitle": "No credentials registered",
+    "emptyDesc": "Register a new passkey or security key to enable passwordless authentication",
+    "columns": {
+      "name": "Name",
+      "type": "Type",
+      "aaguid": "AAGUID",
+      "created": "Created",
+      "lastUsed": "Last Used",
+      "user": "User",
+      "actions": "Actions"
+    },
+    "types": {
+      "platform": "Platform (Built-in)",
+      "crossPlatform": "Cross-platform (Security Key)"
+    }
+  },
+  "register": {
+    "title": "Register New Credential",
+    "description": "Create a new passkey or register a security key",
+    "username": "Username",
+    "displayName": "Display Name",
+    "register": "Register",
+    "registering": "Registering..."
+  },
+  "authenticate": {
+    "title": "Test Authentication",
+    "description": "Verify your WebAuthn credentials work correctly",
+    "ready": "Ready to Authenticate",
+    "readyDesc": "Click the button below to test WebAuthn authentication with your registered credentials",
+    "authenticate": "Authenticate",
+    "authenticating": "Authenticating..."
+  },
+  "actions": {
+    "delete": "Delete",
+    "view": "View Details"
+  },
+  "confirmDelete": "Are you sure you want to delete this credential? This action cannot be undone."
+}

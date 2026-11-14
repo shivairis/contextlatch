@@ -1,0 +1,61 @@
+{
+  "title": "Devices",
+  "subtitle": "Manage device fingerprints and trust status",
+  "tabs": {
+    "devices": "Devices",
+    "stats": "Statistics"
+  },
+  "devices": {
+    "title": "Device Fingerprints",
+    "description": "View and manage registered device fingerprints",
+    "columns": {
+      "fingerprint": "Fingerprint",
+      "type": "Type",
+      "os": "OS",
+      "browser": "Browser",
+      "user": "User",
+      "status": "Status",
+      "sessions": "Sessions",
+      "firstSeen": "First Seen",
+      "lastSeen": "Last Seen",
+      "actions": "Actions"
+    }
+  },
+  "stats": {
+    "totalDevices": "Total Devices",
+    "trustedDevices": "Trusted Devices",
+    "revokedDevices": "Revoked Devices",
+    "uniqueFingerprints": "Unique Fingerprints",
+    "topDeviceTypes": "Top Device Types",
+    "topOS": "Top Operating Systems",
+    "topBrowsers": "Top Browsers"
+  },
+  "deviceTypes": {
+    "desktop": "Desktop",
+    "mobile": "Mobile",
+    "tablet": "Tablet",
+    "unknown": "Unknown"
+  },
+  "deviceStatus": {
+    "trusted": "Trusted",
+    "revoked": "Revoked",
+    "untrusted": "Untrusted"
+  },
+  "filter": {
+    "deviceType": "Device Type",
+    "status": "Status",
+    "allTypes": "All Types",
+    "allStatus": "All Status",
+    "trusted": "Trusted",
+    "revoked": "Revoked",
+    "untrusted": "Untrusted"
+  },
+  "actions": {
+    "viewDetails": "View Details",
+    "viewSessions": "View Sessions",
+    "trust": "Trust Device",
+    "revoke": "Revoke Device"
+  },
+  "confirmRevoke": "Are you sure you want to revoke this device? All sessions from this device will be terminated.",
+  "searchPlaceholder": "Search devices..."
+}

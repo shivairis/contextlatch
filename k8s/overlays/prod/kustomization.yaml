@@ -1,0 +1,112 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: sessionlock
+
+bases:
+  - ../../base
+
+commonLabels:
+  environment: production
+
+images:
+  - name: sessionlock/api
+    newTag: "1.0.0"
+  - name: sessionlock/worker
+    newTag: "1.0.0"
+  - name: sessionlock/frontend
+    newTag: "1.0.0"
+
+configMapGenerator:
+  - name: sessionlock-config
+    behavior: merge
+    literals:
+      - SESSIONLOCK_ENV=production
+      - LOG_LEVEL=warn
+
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: sessionlock-api
+      spec:
+        replicas: 5
+        template:
+          spec:
+            containers:
+              - name: api
+                resources:
+                  requests:
+                    cpu: "1000m"
+                    memory: "1Gi"
+                  limits:
+                    cpu: "4000m"
+                    memory: "4Gi"
+            affinity:
+              podAntiAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  - labelSelector:
+                      matchExpressions:
+                        - key: app
+                          operator: In
+                          values:
+                            - sessionlock-api
+                    topologyKey: topology.kubernetes.io/zone
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: sessionlock-frontend
+      spec:
+        replicas: 3
+        template:
+          spec:
+            containers:
+              - name: frontend
+                resources:
+                  requests:
+                    cpu: "200m"
+                    memory: "256Mi"
+                  limits:
+                    cpu: "1000m"
+                    memory: "1Gi"
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: sessionlock-worker
+      spec:
+        replicas: 3
+  - patch: |-
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: sessionlock-api-hpa
+      spec:
+        minReplicas: 5
+        maxReplicas: 50
+  - patch: |-
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: sessionlock-frontend-hpa
+      spec:
+        minReplicas: 3
+        maxReplicas: 20
+  - patch: |-
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: sessionlock-worker-hpa
+      spec:
+        minReplicas: 3
+        maxReplicas: 20
+
+replicas:
+  - name: sessionlock-api
+    count: 5
+  - name: sessionlock-worker
+    count: 3
+  - name: sessionlock-frontend
+    count: 3

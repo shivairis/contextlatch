@@ -1,0 +1,69 @@
+{
+  "title": "Compliance",
+  "subtitle": "Manage compliance assessments and frameworks",
+  "runAssessment": "Run Assessment",
+  "tabs": {
+    "frameworks": "Frameworks",
+    "assessments": "Assessments",
+    "controls": "Controls"
+  },
+  "frameworks": {
+    "controlsCount": "Controls",
+    "controls": "controls"
+  },
+  "assessments": {
+    "title": "Compliance Assessments",
+    "description": "View and manage compliance assessments across frameworks",
+    "emptyTitle": "No assessments yet",
+    "emptyDesc": "Run your first compliance assessment to get started",
+    "runTitle": "Run New Assessment",
+    "runDesc": "Select an organization and framework to start a compliance assessment",
+    "organization": "Organization",
+    "framework": "Framework",
+    "running": "Running...",
+    "columns": {
+      "framework": "Framework",
+      "organization": "Organization",
+      "status": "Status",
+      "score": "Score",
+      "passed": "Passed",
+      "failed": "Failed",
+      "started": "Started",
+      "completed": "Completed",
+      "actions": "Actions"
+    }
+  },
+  "controls": {
+    "title": "Controls",
+    "description": "View compliance controls across all frameworks",
+    "columns": {
+      "framework": "Framework",
+      "id": "Control ID",
+      "title": "Title",
+      "status": "Status",
+      "evidence": "Evidence"
+    }
+  },
+  "status": {
+    "pending": "Pending",
+    "running": "Running",
+    "completed": "Completed",
+    "failed": "Failed"
+  },
+  "controlStatus": {
+    "pass": "Pass",
+    "fail": "Fail",
+    "notApplicable": "Not Applicable",
+    "notTested": "Not Tested"
+  },
+  "actions": {
+    "viewDetails": "View Details",
+    "exportPdf": "Export PDF",
+    "exportHtml": "Export HTML",
+    "exportXlsx": "Export XLSX"
+  },
+  "score": "Score",
+  "passed": "Passed",
+  "failed": "Failed",
+  "total": "Total"
+}

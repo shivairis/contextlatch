@@ -1,0 +1,53 @@
+{
+  "title": "Policies",
+  "subtitle": "Manage adaptive session security policies",
+  "createPolicy": "Create Policy",
+  "tabs": {
+    "policies": "Policies",
+    "templates": "Templates"
+  },
+  "policies": {
+    "title": "Policies",
+    "description": "Manage your session security policies",
+    "emptyTitle": "No policies yet",
+    "emptyDesc": "Create your first policy to define session security rules",
+    "createTitle": "Create Policy",
+    "createDesc": "Define a new adaptive session security policy",
+    "editTitle": "Edit Policy",
+    "editDesc": "Modify an existing policy",
+    "evaluateTitle": "Evaluate Policy",
+    "evaluateDesc": "Test a policy against a session context",
+    "name": "Name",
+    "description": "Description",
+    "organization": "Organization",
+    "rules": "Rules (JSON)",
+    "context": "Session Context (JSON)",
+    "columns": {
+      "name": "Name",
+      "organization": "Organization",
+      "version": "Version",
+      "status": "Status",
+      "created": "Created",
+      "updated": "Updated",
+      "actions": "Actions"
+    },
+    "status": {
+      "enabled": "Enabled",
+      "disabled": "Disabled"
+    }
+  },
+  "templates": {
+    "title": "Policy Templates",
+    "description": "Pre-built policy templates for common use cases",
+    "useTemplate": "Use Template"
+  },
+  "actions": {
+    "edit": "Edit",
+    "evaluate": "Evaluate",
+    "duplicate": "Duplicate",
+    "viewJson": "View JSON",
+    "delete": "Delete"
+  },
+  "confirmDelete": "Are you sure you want to delete this policy?",
+  "evaluate": "Evaluate"
+}

@@ -1,0 +1,32 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: sessionlock-api-pdb
+  namespace: sessionlock
+spec:
+  minAvailable: 3
+  selector:
+    matchLabels:
+      app: sessionlock-api
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: sessionlock-frontend-pdb
+  namespace: sessionlock
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: sessionlock-frontend
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: sessionlock-worker-pdb
+  namespace: sessionlock
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: sessionlock-worker

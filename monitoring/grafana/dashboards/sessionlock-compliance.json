@@ -1,0 +1,157 @@
+{
+  "dashboard": {
+    "title": "SessionLock Enterprise - Compliance & Audit",
+    "tags": ["sessionlock", "compliance", "audit", "governance"],
+    "timezone": "utc",
+    "panels": [
+      {
+        "id": 1,
+        "title": "Compliance Frameworks Status",
+        "type": "table",
+        "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "sessionlock_compliance_framework_status",
+            "format": "table",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "title": "Control Pass Rate by Framework",
+        "type": "bargauge",
+        "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "sessionlock_compliance_control_pass_rate",
+            "legendFormat": "{{framework}} - {{control_id}}",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "title": "Assessment Results (Last 30 Days)",
+        "type": "graph",
+        "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "sum by (framework, status) (rate(sessionlock_compliance_assessment_results_total[1d]))",
+            "legendFormat": "{{framework}} - {{status}}",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "title": "Control Violations",
+        "type": "table",
+        "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "topk(20, sessionlock_compliance_control_violations_total)",
+            "format": "table",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "title": "Audit Log Volume",
+        "type": "graph",
+        "gridPos": {"x": 0, "y": 16, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "rate(sessionlock_audit_logs_total[5m])",
+            "legendFormat": "{{action}}",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "title": "Audit Log by Severity",
+        "type": "piechart",
+        "gridPos": {"x": 12, "y": 16, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "sum by (severity) (rate(sessionlock_audit_logs_total[1h]))",
+            "legendFormat": "{{severity}}",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 7,
+        "title": "Data Residency Compliance",
+        "type": "table",
+        "gridPos": {"x": 0, "y": 24, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "sessionlock_data_residency_status",
+            "format": "table",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 8,
+        "title": "Policy Evaluation Results",
+        "type": "graph",
+        "gridPos": {"x": 12, "y": 24, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "rate(sessionlock_policy_evaluations_total[5m])",
+            "legendFormat": "{{policy}} - {{result}}",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 9,
+        "title": "Report Generation Status",
+        "type": "table",
+        "gridPos": {"x": 0, "y": 32, "w": 24, "h": 6},
+        "targets": [
+          {
+            "expr": "sessionlock_compliance_report_status",
+            "format": "table",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 10,
+        "title": "Evidence Collection Status",
+        "type": "graph",
+        "gridPos": {"x": 0, "y": 38, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "rate(sessionlock_evidence_collected_total[5m])",
+            "legendFormat": "{{evidence_type}}",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 11,
+        "title": "Remediation Actions",
+        "type": "table",
+        "gridPos": {"x": 12, "y": 38, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "sessionlock_compliance_remediation_status",
+            "format": "table",
+            "refId": "A"
+          }
+        ]
+      }
+    ],
+    "time": {
+      "from": "now-24h",
+      "to": "now"
+    },
+    "refresh": "5m"
+  }
+}
