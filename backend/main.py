@@ -162,14 +162,8 @@ from contextlatch_core.partner_telemetry import (
     partner_secret,
 )
 from research.evaluate_evidence_policy import run as evaluate_controlled_policy
+from backend.common import ROOT, INSTANCE, DB_PATH, DATABASE_URL, AGENT_DATABASE_URL, DATABASE_ENGINE, DATABASE_ERRORS, _connect
 
-ROOT = Path(__file__).resolve().parents[1]
-INSTANCE = Path(os.environ.get("CONTEXTLATCH_INSTANCE", ROOT / "instance"))
-DB_PATH = Path(os.environ.get("CONTEXTLATCH_DATABASE", INSTANCE / "contextlatch.sqlite3"))
-DATABASE_URL = os.environ.get("CONTEXTLATCH_DATABASE_URL", "").strip()
-AGENT_DATABASE_URL = os.environ.get("CONTEXTLATCH_AGENT_DATABASE_URL", "").strip()
-DATABASE_ENGINE = database_engine(DATABASE_URL)
-DATABASE_ERRORS = database_error_types(DATABASE_URL) + (RuntimeError,)
 STATIC_DIR = ROOT / "web" / "dist"
 RESEARCH_REPORT = INSTANCE / "research" / "lanl_benchmark.json"
 IAM_UEBA_REPORT = INSTANCE / "research" / "iam_ueba_benchmark.json"
@@ -324,11 +318,7 @@ def _totp_counter(secret, code, now=None):
     return max(matched) if matched else None
 
 
-def _connect():
-    if DATABASE_URL:
-        return connect_postgres(DATABASE_URL)
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    return connect_sqlite(DB_PATH)
+
 
 
 _EVENT_CHAIN_GENESIS = "0" * 64
