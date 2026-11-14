@@ -1,14 +1,13 @@
 services:
-  # API Service
+  # API Service - Docker native
   - type: web
     name: sessionlock-api
-    runtime: python
+    runtime: docker
     plan: free
     region: oregon
-    buildCommand: |
-      set -e
-      python -m pip install --upgrade pip
-      pip install -r requirements.txt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerBuildCommand: docker build --target api --tag sessionlock-api .
     startCommand: uvicorn sessionlock.api:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health/live
     envVars:
@@ -34,26 +33,18 @@ services:
         value: "true"
       - key: SESSIONLOCK_TLS_CONTEXT_ENABLED
         value: "false"
-      - key: SESSIONLOCK_GEOIP_DATABASE_PATH
-        value: /opt/render/project/src/GeoLite2-Country.mmdb
-      - key: SESSIONLOCK_ASN_DATABASE_PATH
-        value: /opt/render/project/src/GeoLite2-ASN.mmdb
-      - key: PYTHONPATH
-        value: /opt/render/project/src
     autoDeploy: true
 
-  # Frontend Service (Next.js)
+  # Frontend Service - Docker native
   - type: web
     name: sessionlock-frontend
-    runtime: node
+    runtime: docker
     plan: free
     region: oregon
-    buildCommand: |
-      set -e
-      cd frontend
-      npm install
-      npm run build
-    startCommand: cd frontend && npm start
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerBuildCommand: docker build --target frontend --tag sessionlock-frontend .
+    startCommand: node server.js
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
@@ -64,16 +55,15 @@ services:
         value: wss://sessionlock-api.onrender.com
     autoDeploy: true
 
-  # Celery Worker
+  # Celery Worker - Docker native
   - type: worker
     name: sessionlock-worker
-    runtime: python
+    runtime: docker
     plan: free
     region: oregon
-    buildCommand: |
-      set -e
-      python -m pip install --upgrade pip
-      pip install -r requirements.txt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerBuildCommand: docker build --target worker --tag sessionlock-worker .
     startCommand: celery -A sessionlock.worker worker --loglevel=info --concurrency=4
     envVars:
       - key: SESSIONLOCK_ENV
@@ -88,20 +78,17 @@ services:
         sync: false
       - key: SESSIONLOCK_JWT_SECRET
         sync: false
-      - key: PYTHONPATH
-        value: /opt/render/project/src
     autoDeploy: true
 
-  # Celery Beat (Scheduler)
+  # Celery Beat - Docker native
   - type: worker
     name: sessionlock-beat
-    runtime: python
+    runtime: docker
     plan: free
     region: oregon
-    buildCommand: |
-      set -e
-      python -m pip install --upgrade pip
-      pip install -r requirements.txt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerBuildCommand: docker build --target beat --tag sessionlock-beat .
     startCommand: celery -A sessionlock.worker beat --loglevel=info
     envVars:
       - key: SESSIONLOCK_ENV
@@ -116,16 +103,7 @@ services:
         sync: false
       - key: SESSIONLOCK_JWT_SECRET
         sync: false
-      - key: PYTHONPATH
-        value: /opt/render/project/src
     autoDeploy: true
-
-  # Redis (moved from databases to services for blueprint validation)
-  - type: redis
-    name: sessionlock-redis
-    plan: free
-    region: oregon
-    maxmemoryPolicy: allkeys-lru
 
 databases:
   - name: sessionlock-db
@@ -133,3 +111,9 @@ databases:
     user: sessionlock
     plan: free
     region: oregon
+
+  - name: sessionlock-redis
+    type: redis
+    plan: free
+    region: oregon
+    maxmemoryPolicy: allkeys-lru
