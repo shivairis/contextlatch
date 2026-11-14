@@ -120,15 +120,16 @@ services:
         value: /opt/render/project/src
     autoDeploy: true
 
+  # Redis (moved from databases to services for blueprint validation)
+  - type: redis
+    name: sessionlock-redis
+    plan: free
+    region: oregon
+    maxmemoryPolicy: allkeys-lru
+
 databases:
   - name: sessionlock-db
     databaseName: sessionlock
     user: sessionlock
     plan: free
     region: oregon
-
-  - name: sessionlock-redis
-    type: redis
-    plan: free
-    region: oregon
-    maxmemoryPolicy: allkeys-lru
