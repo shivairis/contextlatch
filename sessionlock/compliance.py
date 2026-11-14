@@ -795,3 +795,12 @@ class DataProtectionImpactAssessment:
             "dpia_required": risk_level in ("high", "medium"),
             "recommendation": "Proceed with mitigations" if risk_level != "high" else "Consult DPO before proceeding",
         }
+
+
+def create_compliance_engine(
+    organization_id: str,
+    database_path: str = ":memory:",
+) -> ComplianceEngine:
+    """Factory function to create a ComplianceEngine with default storage."""
+    from .compliance import ComplianceEngine
+    return ComplianceEngine(organization_id, database_path)

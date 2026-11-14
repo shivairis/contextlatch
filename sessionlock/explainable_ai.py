@@ -423,3 +423,17 @@ DEFAULT_FEATURE_RANGES = {
     "hour_cos": (0.0, 1.0),
     "heuristic_score": (0.0, 1.0),
 }
+
+
+def create_explainer(
+    feature_names: Optional[List[str]] = None,
+    baseline_samples: Optional[np.ndarray] = None,
+) -> ExplainableAIDashboard:
+    """Factory function to create an ExplainableAIDashboard with defaults."""
+    import numpy as np
+    from .explainable_ai import ExplainableAIDashboard, DEFAULT_FEATURE_RANGES
+    if feature_names is None:
+        feature_names = list(DEFAULT_FEATURE_RANGES.keys())
+    if baseline_samples is None:
+        baseline_samples = np.zeros((100, len(feature_names)))
+    return ExplainableAIDashboard(feature_names, baseline_samples)

@@ -543,3 +543,10 @@ class BehavioralProfileStore:
                 (cutoff,)
             )
         return cursor.rowcount
+
+
+def create_profiler(database_path: str = ":memory:") -> "BehavioralProfiler":
+    """Factory function to create a BehavioralProfiler with default storage."""
+    from .behavioral_profiler import BehavioralProfiler, BehavioralProfileStore
+    store = BehavioralProfileStore(database_path)
+    return BehavioralProfiler(profile_store=store)

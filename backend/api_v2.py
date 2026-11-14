@@ -17,12 +17,13 @@ from sessionlock.compliance import (
     create_compliance_engine, Regulation, DataCategory, LegalBasis
 )
 from sessionlock.webauthn import WebAuthnManager
-from sessionlock.multitenant import OrganizationManager, Organization, APIKey, APIKeyRole
-from sessionlock.ensemble_detector import create_ensemble_detector, EnsembleConfig
+from sessionlock import OrganizationManager, Organization, APIKey
+from sessionlock.multitenant import Role as APIKeyRole
+from sessionlock.ensemble_detector import create_ensemble_detector
 from sessionlock.explainable_ai import create_explainer
 from sessionlock.automl import create_automl_pipeline, ModelValidator
 from sessionlock.adaptive_policy import create_adaptive_policy
-from sessionlock.threat_intel import create_threat_intel
+from sessionlock.threat_intel import create_default_engine as create_threat_intel
 from sessionlock.device_fingerprint import DeviceFingerprinter
 from sessionlock.ml.behavioral_profiler import create_profiler
 

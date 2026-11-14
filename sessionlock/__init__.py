@@ -21,10 +21,22 @@ from typing import Any, Optional
 # Storage
 from .storage import InMemorySessionStore, SQLiteSessionStore
 
+# Compatibility layer (legacy API)
+from .compat import (
+    SessionLock,
+    FlaskSessionLock,
+    ContextLatch,
+    FastAPISessionLock,
+)
+
+# Geolocation
+from .geolocation import MaxMindASNResolver
+
 # WebAuthn / Passkeys
 from .webauthn import (
     WebAuthnManager,
     RegisteredCredential,
+    RegisteredCredential as WebAuthnCredential,  # Legacy alias
     WebAuthnResult,
     AuthenticatorAttachment,
     UserVerificationRequirement,
@@ -50,6 +62,9 @@ from .multitenant import (
     ROLE_PERMISSIONS,
 )
 
+# Compatibility
+from .compat import OrganizationManager
+
 # Device Fingerprinting
 from .device_fingerprint import (
     DeviceFingerprinter,
@@ -67,6 +82,7 @@ from .ml.behavioral_profiler import (
     BehavioralProfiler,
     BehavioralProfile,
     BehavioralProfileStore,
+    create_profiler,
 )
 
 # Threat Intelligence
@@ -89,13 +105,11 @@ from .threat_intel import (
 from .adaptive_policy import (
     AdaptivePolicyEngine,
     PolicyContext,
-    BanditArm,
-    ThompsonSamplingBandit,
+    ThresholdBandit,
     PolicyAction,
     FeedbackType,
     PolicyDecision,
     FeedbackEvent,
-    ThresholdBandit,
     AdaptivePolicyStore,
     create_adaptive_policy,
 )
@@ -103,13 +117,10 @@ from .adaptive_policy import (
 # Ensemble Detection
 from .ensemble_detector import (
     EnsembleAnomalyDetector,
-    EnsembleConfig,
-    ModelType,
     StatisticalDetector,
     IsolationForestDetector,
     LOFDetector,
     OneClassSVMDetector,
-    AutoencoderDetector,
     BaseAnomalyModel,
     ModelResult,
     EnsembleResult,
@@ -247,6 +258,7 @@ __all__ = [
     # WebAuthn / Passkeys
     "WebAuthnManager",
     "RegisteredCredential",
+    "WebAuthnCredential",  # Legacy alias
     "WebAuthnResult",
     "AuthenticatorAttachment",
     "UserVerificationRequirement",
@@ -296,24 +308,18 @@ __all__ = [
     # Adaptive Policy
     "AdaptivePolicyEngine",
     "PolicyContext",
-    "BanditArm",
-    "ThompsonSamplingBandit",
+    "ThresholdBandit",
     "PolicyAction",
     "FeedbackType",
     "PolicyDecision",
     "FeedbackEvent",
-    "ThresholdBandit",
     "AdaptivePolicyStore",
-    "create_adaptive_policy",
     # Ensemble Detection
     "EnsembleAnomalyDetector",
-    "EnsembleConfig",
-    "ModelType",
     "StatisticalDetector",
     "IsolationForestDetector",
     "LOFDetector",
     "OneClassSVMDetector",
-    "AutoencoderDetector",
     "BaseAnomalyModel",
     "ModelResult",
     "EnsembleResult",
@@ -326,7 +332,6 @@ __all__ = [
     "CounterfactualGenerator",
     "NaturalLanguageGenerator",
     "ExplainableAIDashboard",
-    "create_explainer",
     # AutoML
     "AutoMLPipeline",
     "ModelValidator",
@@ -335,13 +340,11 @@ __all__ = [
     "ModelMetrics",
     "DriftReport",
     "TrainingResult",
-    "create_automl_pipeline",
     # Analytics
     "AnalyticsEngine",
     "AnalyticsAPI",
     "AnalyticsQuery",
     "TimeSeriesPoint",
-    "create_analytics_engine",
     # Integrations
     "IntegrationManager",
     "SecurityEvent",
@@ -384,9 +387,24 @@ __all__ = [
     "AuditAction",
     "DataProtectionImpactAssessment",
     "create_compliance_engine",
+    # Geolocation
+    "MaxMindASNResolver",
     # Anomaly Detection (legacy/simple)
     "SessionAnomalyDetector",
     "request_features",
+    # Compatibility (legacy API)
+    "SessionLock",
+    "FlaskSessionLock",
+    "ContextLatch",
+    "FastAPISessionLock",
+    "OrganizationManager",
+    # Factory functions
+    "create_profiler",
+    "create_automl_pipeline",
+    "create_explainer",
+    "create_analytics_engine",
+    "create_integration_manager",
+    "create_adaptive_policy",
     # Utilities
     "load_or_create_local_secret_key",
 ]
