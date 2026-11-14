@@ -1,0 +1,42 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: sessionlock
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - secret.yaml
+  - rbac.yaml
+  - deployment-api.yaml
+  - deployment-worker.yaml
+  - deployment-frontend.yaml
+  - service.yaml
+  - ingress.yaml
+  - hpa.yaml
+
+commonLabels:
+  app.kubernetes.io/name: sessionlock
+  app.kubernetes.io/version: "1.0.0"
+  app.kubernetes.io/managed-by: kustomize
+  app.kubernetes.io/part-of: sessionlock-enterprise
+
+images:
+  - name: sessionlock/api
+    newTag: "1.0.0"
+  - name: sessionlock/worker
+    newTag: "1.0.0"
+  - name: sessionlock/frontend
+    newTag: "1.0.0"
+
+configMapGenerator:
+  - name: sessionlock-config
+    behavior: merge
+    literals:
+      - SESSIONLOCK_ENV=production
+
+secretGenerator:
+  - name: sessionlock-secrets
+    behavior: merge
+    literals:
+      - SESSIONLOCK_SECRET_KEY=CHANGE_ME

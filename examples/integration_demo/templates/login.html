@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="eyebrow">NORTHSTAR WORKSPACE</div>
+  <h1>Sign in</h1>
+  <p>This separate sample host app is protected by the SessionLock Python package.</p>
+  {% if expired %}<div class="notice">Your session ended after 15 minutes without activity. Sign in to start a new session.</div>{% endif %}
+  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field" for="username">Username</label>
+    <input class="input" id="username" name="username" autocomplete="username" required>
+    <label class="field" for="password">Password</label>
+    <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+    <button class="button" style="margin-top:20px" type="submit">Sign in</button>
+  </form>
+  {% if show_demo_credentials %}<div class="notice"><strong>Local example credentials</strong><br>Username <code>{{ demo_username }}</code> · Password <code>demo-pass</code>.</div>{% else %}<div class="notice">This local example is using the sign-in credentials configured in its environment.</div>{% endif %}
+  <div class="notice"><strong>Optional authenticator setup for step-up</strong><br>Add a time-based one-time password account in an authenticator app using this local demo key:<br><code>{{ totp_secret }}</code><br>This key is stored locally in the example app’s private instance folder. It is shown here for this local demonstration only; do not use it for a real account.</div>
+</section>
+{% endblock %}

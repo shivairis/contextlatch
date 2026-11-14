@@ -1,221 +1,35 @@
-"""ContextLatch — Enterprise Session Security & Continuous Authentication.
+"""SessionLock / ContextLatch — Evidence-Aware Session Defense.
 
-International-grade session defense with:
-- WebAuthn/Passkey cryptographic device binding
-- Multi-tenant organizations with RBAC
-- ML ensemble anomaly detection (5 models)
-- Behavioral profiling & adaptive baselines
-- Threat intelligence (AbuseIPDB, OTX, Tor, VPN)
-- Adaptive policies with contextual bandits
-- Explainable AI (SHAP, counterfactuals)
-- Device fingerprinting (JA3/JA4, Canvas, Audio, Biometrics)
-- SIEM/SOAR integrations (Splunk, Elastic, PagerDuty, Slack, Teams, Jira)
-- GDPR/SOC2/ISO27001 compliance & audit
-- Feature flags, AutoML, Analytics dashboards
+Application-layer session security middleware for Python web frameworks.
+Evaluates context changes alongside signal provenance, freshness, and action
+sensitivity to produce explainable server-side enforcement decisions:
+ALLOW, STEP_UP, RESTRICT, or REVOKE.
 """
 
 import os
 import secrets
 from typing import Any, Optional
 
-# Storage
+from .adapters.base import BaseSessionLockAdapter
+from .adapters.flask import FlaskSessionLock, SessionLock, ContextLatch
+from .adapters.fastapi import FastAPISessionLock
+from .core.collector import EvidenceCollector
+from .core.evidence import (
+    EvidenceItem,
+    ProvenanceCategory,
+    SignalContext,
+    ValidationStatus,
+)
+from .core.policy import (
+    Decision,
+    DecisionResult,
+    EvidenceAwarePolicyEngine,
+    PolicyConfig,
+    ReasonCode,
+    RiskTier,
+)
+from .core.sensitivity import ActionSensitivity, parse_sensitivity
 from .storage import InMemorySessionStore, SQLiteSessionStore
-
-# Compatibility layer (legacy API)
-from .compat import (
-    SessionLock,
-    FlaskSessionLock,
-    ContextLatch,
-    FastAPISessionLock,
-)
-
-# Geolocation
-from .geolocation import MaxMindASNResolver
-
-# WebAuthn / Passkeys
-from .webauthn import (
-    WebAuthnManager,
-    RegisteredCredential,
-    RegisteredCredential as WebAuthnCredential,  # Legacy alias
-    WebAuthnResult,
-    AuthenticatorAttachment,
-    UserVerificationRequirement,
-    PublicKeyCredentialDescriptor,
-    AuthenticatorSelectionCriteria,
-    PublicKeyCredentialParameters,
-    RegistrationChallenge,
-    AuthenticationChallenge,
-    COSEKey,
-    WebAuthnStore,
-)
-
-# Multi-tenant
-from .multitenant import (
-    Organization,
-    OrganizationMember,
-    APIKey,
-    User,
-    Role,
-    Permission,
-    MultiTenantStore,
-    TenantContext,
-    ROLE_PERMISSIONS,
-)
-
-# Compatibility
-from .compat import OrganizationManager
-
-# Device Fingerprinting
-from .device_fingerprint import (
-    DeviceFingerprinter,
-    DeviceFingerprint,
-    DeviceFingerprintStore,
-    TLSFingerprint,
-    ClientHints,
-    CanvasFingerprint,
-    AudioFingerprint,
-    BehavioralBiometrics,
-)
-
-# Behavioral Profiling
-from .ml.behavioral_profiler import (
-    BehavioralProfiler,
-    BehavioralProfile,
-    BehavioralProfileStore,
-    create_profiler,
-)
-
-# Threat Intelligence
-from .threat_intel import (
-    ThreatIntelEngine,
-    ThreatIndicator,
-    IPReputation,
-    ThreatCategory,
-    ThreatLevel,
-    AbuseIPDBProvider,
-    AlienVaultOTXProvider,
-    CustomFeedProvider,
-    TorExitNodeProvider,
-    VPNDetectionProvider,
-    ThreatIntelProvider,
-    create_default_engine,
-)
-
-# Adaptive Policy
-from .adaptive_policy import (
-    AdaptivePolicyEngine,
-    PolicyContext,
-    ThresholdBandit,
-    PolicyAction,
-    FeedbackType,
-    PolicyDecision,
-    FeedbackEvent,
-    AdaptivePolicyStore,
-    create_adaptive_policy,
-)
-
-# Ensemble Detection
-from .ensemble_detector import (
-    EnsembleAnomalyDetector,
-    StatisticalDetector,
-    IsolationForestDetector,
-    LOFDetector,
-    OneClassSVMDetector,
-    BaseAnomalyModel,
-    ModelResult,
-    EnsembleResult,
-    create_ensemble_detector,
-)
-
-# Explainable AI
-from .explainable_ai import (
-    FeatureImportance,
-    Counterfactual,
-    DecisionExplanation,
-    SHAPExplainer,
-    CounterfactualGenerator,
-    NaturalLanguageGenerator,
-    ExplainableAIDashboard,
-    create_explainer,
-)
-
-# AutoML
-from .automl import (
-    AutoMLPipeline,
-    ModelValidator,
-    ModelType as AutoMLModelType,
-    TrainingConfig,
-    ModelMetrics,
-    DriftReport,
-    TrainingResult,
-    create_automl_pipeline,
-)
-
-# Analytics
-from .analytics_api import (
-    AnalyticsEngine,
-    AnalyticsAPI,
-    AnalyticsQuery,
-    TimeSeriesPoint,
-    create_analytics_engine,
-)
-
-# Integrations
-from .integrations import (
-    IntegrationManager,
-    SecurityEvent,
-    EventCategory,
-    EventSeverity,
-    WebhookIntegration,
-    SplunkIntegration,
-    ElasticIntegration,
-    PagerDutyIntegration,
-    SlackIntegration,
-    TeamsIntegration,
-    JiraIntegration,
-    IntegrationBase,
-    create_integration_manager,
-)
-
-# Configuration
-from .config import (
-    ConfigManager,
-    ConfigStore,
-    FeatureFlag,
-    ConfigValue,
-    Environment,
-    ConfigScope,
-    SecretsProvider,
-    EnvironmentSecretsProvider,
-    VaultSecretsProvider,
-    AWSSecretsProvider,
-    ConfigValidator,
-    get_config_manager,
-    init_config_manager,
-)
-
-# Compliance
-from .compliance import (
-    ComplianceEngine,
-    DataSubject,
-    ConsentRecord,
-    AuditLogEntry,
-    DataProcessingRecord,
-    DataSubjectRequest,
-    BreachRecord,
-    Regulation,
-    DataCategory,
-    LegalBasis,
-    AuditAction,
-    DataProtectionImpactAssessment,
-    create_compliance_engine,
-)
-
-# Anomaly Detection (legacy/simple)
-from .anomaly import (
-    SessionAnomalyDetector,
-    request_features,
-)
 
 
 def load_or_create_local_secret_key(path: str, environment_variable: str) -> str:
@@ -252,162 +66,29 @@ def load_or_create_local_secret_key(path: str, environment_variable: str) -> str
 
 
 __all__ = [
+    # Primary Adapters
+    "SessionLock",
+    "ContextLatch",
+    "FlaskSessionLock",
+    "FastAPISessionLock",
+    "BaseSessionLockAdapter",
     # Storage
     "SQLiteSessionStore",
     "InMemorySessionStore",
-    # WebAuthn / Passkeys
-    "WebAuthnManager",
-    "RegisteredCredential",
-    "WebAuthnCredential",  # Legacy alias
-    "WebAuthnResult",
-    "AuthenticatorAttachment",
-    "UserVerificationRequirement",
-    "PublicKeyCredentialDescriptor",
-    "AuthenticatorSelectionCriteria",
-    "PublicKeyCredentialParameters",
-    "RegistrationChallenge",
-    "AuthenticationChallenge",
-    "COSEKey",
-    "WebAuthnStore",
-    # Multi-tenant
-    "Organization",
-    "OrganizationMember",
-    "APIKey",
-    "User",
-    "Role",
-    "Permission",
-    "MultiTenantStore",
-    "TenantContext",
-    "ROLE_PERMISSIONS",
-    # Device Fingerprinting
-    "DeviceFingerprinter",
-    "DeviceFingerprint",
-    "DeviceFingerprintStore",
-    "TLSFingerprint",
-    "ClientHints",
-    "CanvasFingerprint",
-    "AudioFingerprint",
-    "BehavioralBiometrics",
-    # Behavioral Profiling
-    "BehavioralProfiler",
-    "BehavioralProfile",
-    "BehavioralProfileStore",
-    # Threat Intelligence
-    "ThreatIntelEngine",
-    "ThreatIndicator",
-    "IPReputation",
-    "ThreatCategory",
-    "ThreatLevel",
-    "AbuseIPDBProvider",
-    "AlienVaultOTXProvider",
-    "CustomFeedProvider",
-    "TorExitNodeProvider",
-    "VPNDetectionProvider",
-    "ThreatIntelProvider",
-    "create_default_engine",
-    # Adaptive Policy
-    "AdaptivePolicyEngine",
-    "PolicyContext",
-    "ThresholdBandit",
-    "PolicyAction",
-    "FeedbackType",
-    "PolicyDecision",
-    "FeedbackEvent",
-    "AdaptivePolicyStore",
-    # Ensemble Detection
-    "EnsembleAnomalyDetector",
-    "StatisticalDetector",
-    "IsolationForestDetector",
-    "LOFDetector",
-    "OneClassSVMDetector",
-    "BaseAnomalyModel",
-    "ModelResult",
-    "EnsembleResult",
-    "create_ensemble_detector",
-    # Explainable AI
-    "FeatureImportance",
-    "Counterfactual",
-    "DecisionExplanation",
-    "SHAPExplainer",
-    "CounterfactualGenerator",
-    "NaturalLanguageGenerator",
-    "ExplainableAIDashboard",
-    # AutoML
-    "AutoMLPipeline",
-    "ModelValidator",
-    "AutoMLModelType",
-    "TrainingConfig",
-    "ModelMetrics",
-    "DriftReport",
-    "TrainingResult",
-    # Analytics
-    "AnalyticsEngine",
-    "AnalyticsAPI",
-    "AnalyticsQuery",
-    "TimeSeriesPoint",
-    # Integrations
-    "IntegrationManager",
-    "SecurityEvent",
-    "EventCategory",
-    "EventSeverity",
-    "WebhookIntegration",
-    "SplunkIntegration",
-    "ElasticIntegration",
-    "PagerDutyIntegration",
-    "SlackIntegration",
-    "TeamsIntegration",
-    "JiraIntegration",
-    "IntegrationBase",
-    "create_integration_manager",
-    # Configuration
-    "ConfigManager",
-    "ConfigStore",
-    "FeatureFlag",
-    "ConfigValue",
-    "Environment",
-    "ConfigScope",
-    "SecretsProvider",
-    "EnvironmentSecretsProvider",
-    "VaultSecretsProvider",
-    "AWSSecretsProvider",
-    "ConfigValidator",
-    "get_config_manager",
-    "init_config_manager",
-    # Compliance
-    "ComplianceEngine",
-    "DataSubject",
-    "ConsentRecord",
-    "AuditLogEntry",
-    "DataProcessingRecord",
-    "DataSubjectRequest",
-    "BreachRecord",
-    "Regulation",
-    "DataCategory",
-    "LegalBasis",
-    "AuditAction",
-    "DataProtectionImpactAssessment",
-    "create_compliance_engine",
-    # Geolocation
-    "MaxMindASNResolver",
-    # Anomaly Detection (legacy/simple)
-    "SessionAnomalyDetector",
-    "request_features",
-    # Compatibility (legacy API)
-    "SessionLock",
-    "FlaskSessionLock",
-    "ContextLatch",
-    "FastAPISessionLock",
-    "OrganizationManager",
-    # Factory functions
-    "create_profiler",
-    "create_automl_pipeline",
-    "create_explainer",
-    "create_analytics_engine",
-    "create_integration_manager",
-    "create_adaptive_policy",
+    # Core Evidence & Policy
+    "ActionSensitivity",
+    "parse_sensitivity",
+    "ProvenanceCategory",
+    "ValidationStatus",
+    "EvidenceItem",
+    "SignalContext",
+    "Decision",
+    "RiskTier",
+    "ReasonCode",
+    "PolicyConfig",
+    "DecisionResult",
+    "EvidenceAwarePolicyEngine",
+    "EvidenceCollector",
     # Utilities
     "load_or_create_local_secret_key",
 ]
-
-__version__ = "2.0.0"
-__codename__ = "ContextLatch"

@@ -1,0 +1,41 @@
+{
+  "title": "Dashboard",
+  "subtitle": "Real-time session security overview",
+  "overview": {
+    "title": "Overview",
+    "totalSessions": "Total Sessions",
+    "activeSessions": "Active Sessions",
+    "stepUpSessions": "Step-up Required",
+    "revokedSessions": "Revoked Sessions",
+    "avgRiskScore": "Avg Risk Score",
+    "totalUsers": "Total Users",
+    "totalOrganizations": "Organizations",
+    "threatIntelHits": "Threat Intel Hits"
+  },
+  "charts": {
+    "riskDistribution": "Risk Distribution",
+    "decisionTrends": "Decision Trends",
+    "topRisks": "Top Risk Users",
+    "geoDistribution": "Geographic Distribution",
+    "deviceDistribution": "Device Distribution",
+    "threatIntelActivity": "Threat Intelligence Activity"
+  },
+  "widgets": {
+    "recentSessions": "Recent Sessions",
+    "recentAlerts": "Recent Alerts",
+    "quickActions": "Quick Actions",
+    "systemHealth": "System Health"
+  },
+  "quickActions": {
+    "viewAllSessions": "View All Sessions",
+    "viewAllSessionsDesc": "Monitor and manage active sessions",
+    "runComplianceCheck": "Run Compliance Check",
+    "runComplianceCheckDesc": "Validate against GDPR, SOC2, ISO27001",
+    "manageWebAuthn": "Manage WebAuthn",
+    "manageWebAuthnDesc": "Configure passkeys and security keys",
+    "viewAuditLogs": "View Audit Logs",
+    "viewAuditLogsDesc": "Review security events and changes"
+  },
+  "recentSessions": "Recent Sessions",
+  "recentSessionsDesc": "Latest session activity across your organization"
+}

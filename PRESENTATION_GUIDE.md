@@ -1,105 +1,65 @@
-# ContextLatch presentation guide
+# SessionLock presentation guide
 
-## One-sentence explanation
+## Explain the project in one sentence
 
-ContextLatch is an application-layer middleware prototype that evaluates
-authenticated requests using both context drift and the quality/freshness of
-the evidence behind each signal, then lets the host application allow,
-challenge, restrict, or revoke the request.
+SessionLock is a Flask application-layer component that compares requests in an authenticated browser session with the context captured at sign-in, then lets the host application allow the request, ask for fresh authenticator verification, or end the session.
 
-## Explain the one product
+## Explain the pieces
 
-1. **Middleware package:** installed by an application developer; runs inside
-   the host app's request pipeline. It currently has Starlette/FastAPI and
-   Flask adapters.
-2. **Operator console:** the existing dashboard shows this product instance's
-   persisted sessions, evidence, decisions, events, and model/evaluation
-   status. It is not in the middleware's enforcement path.
-3. **Protected app and scenario lab:** both open inside the same ContextLatch
-   service and browser origin. The protected app demonstrates middleware
-   enforcement; the controlled lab runs repeatable test requests through the
-   same policy engine.
+There is one app to open for the presentation: the Flask app at `http://127.0.0.1:5000`. Its dashboard displays decisions made by the `sessionlock` backend package. The optional integration example is a developer reference; it is not a second product or another page to present.
 
-The host app continues to own its sign-in, MFA, session storage, step-up, and
-credential invalidation. Its demo account is intentionally separate from the
-console account because it represents another application integrating the
-middleware. The protected app reads saved policy and sends signed decision
-summaries back to the console.
+```text
+Password succeeds, then TOTP succeeds
+      ↓
+SessionLock stores a per-session context baseline in SQLite
+      ↓
+Each protected Flask route compares its current request with that baseline
+      ↓
+Allow ─────────────── request continues
+Step-up ───────────── host verifies a fresh TOTP code, then refreshes baseline
+Revoke ────────────── host ends the session
+```
 
-## Suggested review demo
+The demo uses the actual Flask request IP and browser `User-Agent`. The app owns password login and TOTP verification; SessionLock supplies the context comparison and policy decision. In another Flask project, its developer would install the package, capture a baseline after that app's sign-in, decorate its protected routes, and connect its own verification and revoke handlers.
 
-1. **Show the console.** Sign in with the README's local demo account and
-   authenticator. Open Overview, then Evidence & Provenance. Explain which
-   values were observed, asserted by the client, inferred, stale, or
-   unavailable. A local loopback address is not the user's physical location.
-2. **Show the middleware contract.** Open Integrations and explain that the
-   host resolver returns its authoritative server-side session record. The
-   host captures the baseline after its own MFA and persists it. ContextLatch
-   never treats a client-controlled cookie payload as host session state.
-3. **Run controlled cases.** From Overview, open **Run controlled scenarios**
-   (or visit `/attack-lab/`). Exercise unchanged, changed User-Agent, missing
-   evidence, stale evidence, forwarded-header spoof, step-up, and revoke cases.
-   Point out that inputs are controlled test data and pass through the real
-   middleware, not external websites.
-4. **Explain the host boundary.** The protected app at `/session-lab/` has a
-   separate demo identity and session because middleware protects a host-owned
-   application. The console and host share the saved policy and event view; the
-   host retains its own session and audit state.
-5. **Explain decisions accurately.** `ALLOW` continues to the route; `STEP_UP`
-   returns 428 and requires the host's MFA; `RESTRICT` returns 403 for a
-   critical action with insufficient evidence; `REVOKE` invokes host session
-   invalidation and returns 401. The route does not run for the three blocked
-   outcomes.
-6. **Explain ML and data.** The console displays an experimental per-account
-   IF+LOF profile and a pre-trained IAM-UEBA HistGradientBoosting model. The
-   HGB model uses current request context and other server-recorded account
-   sessions. If its reference threshold is crossed on a high/critical write,
-   middleware holds that exact operation for up to ten minutes; fresh TOTP
-   permits one same-route retry. It does not decide ordinary access or revoke
-   sessions. IAM-UEBA labels are source-recorded session-mismatch proxies, not
-   confirmed attacks; transfer to live web-session decisions is not validated.
-   IF+LOF learns from unlabeled local observations and remains advisory. LANL
-   is a separate enterprise-authentication benchmark. The large source
-   datasets are not bundled; the small pre-trained IAM-UEBA artifact is.
-7. **Close with research limits.** Prior work already covers risk-based and
-   context-aware authentication, as documented in
-   `docs/research/LITERATURE_COMPARISON.md`. The project tests a narrower
-   question about carrying source/freshness evidence into route middleware;
-   controlled scenarios do not prove a globally novel idea or deployment
-   effectiveness.
+## Five-minute live demonstration
 
-## Start the product
+Before the meeting, start the app, open it in desktop Chrome, and add the TOTP seed shown on the sign-in page to the authenticator app. Keep the same Chrome profile and signed-in tab throughout.
 
-Run **Start ContextLatch.command** and open `http://localhost:8000`. This is
-one server and one browser origin. Overview opens the protected app at
-`/session-lab/`; controlled scenarios open at `/attack-lab/`.
+1. **Sign in and show the baseline.** Enter the account password, then a current authenticator code. Point out that the app creates the baseline only after both factors pass. Show the actual network address and browser `User-Agent`, IP-derived country/ASN with its displayed source, the observed HTTP channel on localhost, zero drift for a matching request, the current decision, and event timeline. Explain that localhost's country/ASN describe the app host's public egress network.
+2. **Show a sensitive action.** Select **Export events**. The app requests a fresh, unused authenticator time-step, checks it on the Flask backend, refreshes the baseline, and returns the event CSV. Wait for the authenticator code to change after each successful check; accepted time-steps cannot be replayed.
+3. **Show adaptive step-up.** In Chrome DevTools, override the browser `User-Agent` for the same tab and reload the dashboard. The request carries the changed header; initially it contributes 0.40 drift and requests TOTP verification. Enter a new current authenticator code. The backend records the verified change, refreshes the baseline, and returns to the dashboard. After three successful checks for the same changed signal within 30 days, the dashboard identifies it as familiar; another change still requires TOTP.
+4. **Show revoke.** The decision policy revokes when weighted drift reaches 0.70. The automated checks cover that branch and the idle timeout. The localhost demo does not invent a second network or claim that it observed a real takeover.
+5. **Run the controlled replay demonstration.** In a separate Terminal window, run `python3 scripts/replay_lab.py` from the project with its virtual environment active. It uses Flask test clients and a temporary database: same-context cookie replay is accepted, while changed IP plus User-Agent is revoked and the original session is rejected afterward. This is controlled test evidence, not a live attack or browser-cookie extraction.
 
-For console passkeys, sign in once with password and authenticator, then choose
-**Add device passkey** on Overview. Next time, enter the organization and
-username and choose **Use device passkey**. The device may prompt for Touch ID,
-Face ID on supported devices, or its screen-lock credential. The server
-receives a signed WebAuthn proof and stores its public key; biometric samples
-remain on the device. The protected demo has a separate account, as a real
-integrating application retains control of its user login.
+Every accepted TOTP time-step is single-use across sign-in and step-up. The five-minute recent-verification window also protects the event export. If a prior check falls within that window, use **Verify identity** to demonstrate another challenge after the next time-step becomes available.
 
-## Questions likely in review
+## What to say about country and network changes
 
-**What is the specific contribution?**  
-Not a claim that adaptive authentication or context drift is new. The
-implementation contribution is a reusable Python policy/adapter contract that
-records explicit provenance, freshness, limitations, route sensitivity,
-versioned reason codes, and four enforced outcomes. Whether this reduces unsafe
-grants or unnecessary challenges requires a labeled comparative study.
+Country and ASN are resolved from observed IP context by the backend. In the local `127.0.0.1` demo, the dashboard labels them as the app host's public egress network; they do not represent the user's physical location. A public deployment resolves the observed client IP. The lookup is approximate and may be performed by IPWho.is over HTTPS unless local MaxMind databases are configured. A true visitor country-change demonstration needs a reachable deployment receiving real public client IPs through a correctly configured trusted proxy.
 
-**Why no reliable ML result?**  
-The live web-session observations have no ground-truth labels. LANL describes
-enterprise authentication activity rather than browser/session context. Using
-it as web-session training truth would be a domain mismatch. The live model is
-therefore advisory and experimental; the deterministic policy is the
-enforcement baseline.
+The TLS row shows the observed HTTP/TLS channel. In the local Flask server it is HTTP; an HTTPS WSGI deployment can expose its negotiated TLS protocol and cipher. Explain that this is connection metadata, not a unique browser fingerprint. A client fingerprint requires trusted TLS infrastructure to capture it before TLS termination and pass it to Flask through a trusted WSGI value.
 
-**Is it production-ready?**  
-No. It is a local capstone prototype. A real deployment needs an independent
-security review, host-specific MFA/session lifecycle integration, trusted
-proxy configuration, durable shared storage, retention/privacy governance,
-monitoring, and representative evaluation.
+## Questions an examiner may ask
+
+**Is this a browser or does it protect every website automatically?**  
+No. It is an application-layer component integrated into this Flask app. A developer must integrate it with the host app's authenticated session and protected routes. Other framework adapters would be separate work.
+
+**What does the drift score mean?**  
+The observed score is the configured sum of weights for changed signals: IP 0.60 and `User-Agent` 0.40 by default. After the same signal has changed and been verified by TOTP three times in 30 days, that account's later changes to it contribute less to the personalized policy score. The thresholds are applied to that score. A familiar changed signal still forces a TOTP challenge. Country, ASN, and TLS channel changes can also require step-up without adding another weighted contribution.
+
+**Does a changed IP or `User-Agent` prove an attack?**  
+No. These are risk signals. A VPN or network change can change an IP, and a client can change its `User-Agent`. The system asks for another factor or ends the session according to its configured policy; it does not identify an attacker.
+
+**What makes the verification real?**  
+The user enters a time-based six-digit code. The Flask backend checks it against the configured TOTP secret at login and step-up, rate-limits failed attempts, rejects a time-step it has already accepted, and records the result without storing the submitted code.
+
+**Does this stop every stolen-cookie replay?**  
+No. The controlled lab shows that a copied cookie with the same observed IP and `User-Agent` is accepted. If the replay changes both signals, the protected route revokes the session; after the server-side baseline is removed, the original cookie is rejected on its next request. These signals do not prove identity, and same-context replay remains a limitation.
+
+**How far along is this toward production?**  
+It is a local capstone prototype, not a production-ready service. A real deployment needs per-user account and authenticator management, HTTPS and managed secrets, a shared durable store if there are multiple app workers, privacy and retention decisions, operational monitoring, and an independent security review.
+
+## Evidence and honest claims
+
+The automated suite checks password-plus-TOTP login, context policy, profile storage, and protected Flask routes using controlled inputs. `scripts/replay_lab.py` runs cookie-copy cases against isolated Flask test clients. The local in-process timing run in `EVALUATION.md` is not browser-to-server latency. These results do not measure real-world attack detection, accuracy, false-positive rates, or production performance.

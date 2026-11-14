@@ -1,0 +1,56 @@
+{
+  "title": "Audit Logs",
+  "subtitle": "Review security events and administrative actions",
+  "audit": {
+    "title": "Audit Logs",
+    "description": "View and search audit logs for security events and administrative actions"
+  },
+  "export": {
+    "csv": "Export CSV",
+    "pdf": "Export PDF",
+    "xlsx": "Export XLSX"
+  },
+  "columns": {
+    "timestamp": "Timestamp",
+    "user": "User",
+    "action": "Action",
+    "resource": "Resource",
+    "resourceId": "Resource ID",
+    "ip": "IP Address",
+    "details": "Details"
+  },
+  "filter": {
+    "action": "Action",
+    "resource": "Resource",
+    "dateFrom": "From Date",
+    "dateTo": "To Date",
+    "allActions": "All Actions",
+    "allResources": "All Resources"
+  },
+  "actions": {
+    "create": "Create",
+    "update": "Update",
+    "delete": "Delete",
+    "login": "Login",
+    "logout": "Logout",
+    "stepUp": "Step Up",
+    "revoke": "Revoke"
+  },
+  "resources": {
+    "session": "Session",
+    "user": "User",
+    "organization": "Organization",
+    "policy": "Policy",
+    "webauthn": "WebAuthn",
+    "device": "Device"
+  },
+  "searchPlaceholder": "Search audit logs...",
+  "pagination": {
+    "showing": "Showing",
+    "to": "to",
+    "of": "of",
+    "results": "results",
+    "previous": "Previous",
+    "next": "Next"
+  }
+}

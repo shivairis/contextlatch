@@ -4,12 +4,12 @@ import sqlite3
 import tempfile
 import time
 import unittest
+import hashlib
 from types import SimpleNamespace
 
 from flask import Flask, request, session
 
 from sessionlock import InMemorySessionStore, SQLiteSessionStore, SessionLock
-from sessionlock.anomaly import MODEL_VERSION, SessionAnomalyDetector
 from sessionlock.geolocation import MaxMindASNResolver
 
 
@@ -47,9 +47,6 @@ class SessionLockPolicyTests(unittest.TestCase):
             store = SQLiteSessionStore(database_path)
             store.save_baseline("opaque-session", {"context": {"ip": "127.0.0.1"}})
             store.add_event("opaque-session", {"title": "Baseline captured"})
-            store.add_ml_observation(
-                "hmac-account-key", [0.1, 0.0, 1.0], "accepted_request"
-            )
             self.assertTrue(store.consume_totp_counter("demo-account", 1234))
 
             reopened_store = SQLiteSessionStore(database_path)
@@ -61,65 +58,7 @@ class SessionLockPolicyTests(unittest.TestCase):
                 reopened_store.get_events("opaque-session"),
                 [{"title": "Baseline captured"}],
             )
-            self.assertEqual(
-                reopened_store.get_ml_observations("hmac-account-key"),
-                [(1, [0.1, 0.0, 1.0])],
-            )
             self.assertFalse(reopened_store.consume_totp_counter("demo-account", 1234))
-
-    def test_isolation_forest_waits_for_profile_then_flags_far_outlier(self):
-        store = InMemorySessionStore()
-        detector = SessionAnomalyDetector(store, minimum_samples=30)
-        account_key = "opaque-account-key"
-        for index in range(20):
-            detector.record(
-                account_key,
-                [index / 1000.0, (index % 4) / 1000.0],
-                "accepted_request",
-            )
-        learning = detector.assess(account_key, [0.02, 0.01])
-        self.assertEqual(learning["status"], "learning")
-        self.assertEqual(learning["sample_count"], 20)
-
-        for index in range(20, 40):
-            detector.record(
-                account_key,
-                [index / 1000.0, (index % 4) / 1000.0],
-                "accepted_request",
-            )
-
-        familiar = detector.assess(account_key, [0.02, 0.01])
-        unusual = detector.assess(account_key, [5.0, 5.0])
-        self.assertEqual(familiar["status"], "ready")
-        self.assertEqual(unusual["model"], "Isolation Forest")
-        self.assertTrue(unusual["anomalous"])
-        self.assertLess(unusual["percentile"], 5)
-        self.assertEqual(
-            len(store.get_ml_observations(account_key, version=MODEL_VERSION)), 40
-        )
-
-    def test_ml_can_escalate_allow_but_cannot_override_revoke(self):
-        context = {"ip": "127.0.0.1", "user_agent": "SessionLock test browser"}
-        store = InMemorySessionStore()
-        lock = SessionLock(store=store, context_provider=lambda flask_request: dict(context))
-        browser_session = {"username": "alice"}
-        observed_request = SimpleNamespace(method="GET", endpoint="account")
-        lock.create_baseline(observed_request, browser_session)
-        lock.anomaly_detector.assess = lambda account, vector: {
-            "status": "ready", "model": "Isolation Forest", "sample_count": 30,
-            "minimum_samples": 30, "score": -0.8, "percentile": 2.0,
-            "anomalous": True, "threshold_percentile": 5,
-        }
-
-        unusual = lock.check_request(observed_request, browser_session)
-        self.assertEqual(unusual["decision"], "STEP_UP")
-        self.assertEqual(unusual["score"], 0.0)
-        self.assertEqual(unusual["risk"], "MEDIUM")
-        self.assertIn("anomaly model", unusual["reason"])
-
-        context.update(ip="198.51.100.20", user_agent="Changed browser")
-        revoked = lock.check_request(observed_request, browser_session)
-        self.assertEqual(revoked["decision"], "REVOKE")
 
     def test_verified_variation_profile_persists_and_uses_30_day_count(self):
         with tempfile.TemporaryDirectory(prefix="sessionlock-profile-test-") as directory:

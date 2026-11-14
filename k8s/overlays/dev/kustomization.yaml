@@ -1,0 +1,90 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: sessionlock-dev
+
+bases:
+  - ../../base
+
+namePrefix: dev-
+
+commonLabels:
+  environment: development
+
+images:
+  - name: sessionlock/api
+    newTag: "dev-latest"
+  - name: sessionlock/worker
+    newTag: "dev-latest"
+  - name: sessionlock/frontend
+    newTag: "dev-latest"
+
+configMapGenerator:
+  - name: sessionlock-config
+    behavior: merge
+    literals:
+      - SESSIONLOCK_ENV=development
+      - LOG_LEVEL=debug
+      - SESSIONLOCK_COOKIE_SECURE=false
+
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: sessionlock-api
+      spec:
+        replicas: 1
+        template:
+          spec:
+            containers:
+              - name: api
+                resources:
+                  requests:
+                    cpu: "100m"
+                    memory: "128Mi"
+                  limits:
+                    cpu: "500m"
+                    memory: "512Mi"
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: sessionlock-frontend
+      spec:
+        replicas: 1
+        template:
+          spec:
+            containers:
+              - name: frontend
+                resources:
+                  requests:
+                    cpu: "50m"
+                    memory: "64Mi"
+                  limits:
+                    cpu: "200m"
+                    memory: "256Mi"
+  - patch: |-
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: sessionlock-api-hpa
+      spec:
+        minReplicas: 1
+        maxReplicas: 3
+  - patch: |-
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: sessionlock-frontend-hpa
+      spec:
+        minReplicas: 1
+        maxReplicas: 2
+
+replicas:
+  - name: sessionlock-api
+    count: 1
+  - name: sessionlock-worker
+    count: 1
+  - name: sessionlock-frontend
+    count: 1

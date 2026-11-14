@@ -1,0 +1,42 @@
+{
+  "title": "Sessions",
+  "subtitle": "Monitor and manage active user sessions",
+  "searchPlaceholder": "Search sessions...",
+  "filter": {
+    "status": "Status",
+    "decision": "Decision",
+    "allStatus": "All Statuses",
+    "allDecisions": "All Decisions",
+    "active": "Active",
+    "revoked": "Revoked",
+    "expired": "Expired",
+    "stepUpRequired": "Step Up Required"
+  },
+  "columns": {
+    "user": "User",
+    "ip": "IP Address",
+    "location": "Location",
+    "device": "Device",
+    "riskScore": "Risk Score",
+    "decision": "Decision",
+    "status": "Status",
+    "lastActivity": "Last Activity",
+    "actions": "Actions"
+  },
+  "actions": {
+    "viewDetails": "View Details",
+    "stepUp": "Require Step-up",
+    "revoke": "Revoke Session",
+    "restrict": "Restrict Session"
+  },
+  "confirmRevoke": "Are you sure you want to revoke this session? The user will be logged out immediately.",
+  "confirmStepUp": "Require step-up authentication for this session?",
+  "pagination": {
+    "showing": "Showing",
+    "to": "to",
+    "of": "of",
+    "results": "results",
+    "previous": "Previous",
+    "next": "Next"
+  }
+}

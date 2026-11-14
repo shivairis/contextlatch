@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Protected workspace{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="eyebrow">HOST APPLICATION · PROTECTED ROUTE</div>
+  <h1>Welcome, {{ session.get('username', 'member') }}</h1>
+  <p>This page belongs to the sample host app. SessionLock evaluated this request before the workspace handler ran.</p>
+  <div class="row"><span>SessionLock decision</span><strong class="pill">{{ result.decision }} · {{ result.risk }} RISK</strong></div>
+  <div class="row"><span>Context drift score</span><strong>{{ '%.2f'|format(result.score) }} / 1.00</strong></div>
+  <div class="row"><span>Network address</span><code>{{ result.current.ip }}</code></div>
+  <div class="row"><span>Browser signature</span><code>{{ result.current.user_agent }}</code></div>
+  <div class="notice">This example demonstrates the integration boundary: the host authenticates, captures a baseline, decorates its protected route, and owns the response behavior. SessionLock provides the per-request context decision.</div>
+  <p class="muted">For this local demo, the host application ends an idle session after 15 minutes.</p>
+  <h2 style="margin:25px 0 4px;font-size:15px">Observed request signals</h2>
+  <p style="margin-top:4px">These values come from the HTTP request the host application received. No scenario parameters or synthetic signal values are added.</p>
+  <div class="notice"><strong>Try an actual browser-context change</strong><br>Keep this browser signed in. In its developer tools, temporarily change the User-Agent sent with requests, then reload this page. SessionLock compares that received value with the captured baseline and should request step-up. Keep the change in place while verifying; revert it afterward. User-Agent is client-controlled and is only a weak context signal, not proof of device identity.</div>
+  <form method="post" action="{{ url_for('logout') }}" style="margin-top:19px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button subtle" type="submit">Sign out</button></form>
+</section>
+{% if events %}<section class="card activity-card"><div class="eyebrow">SESSION ACTIVITY</div><h2>Recent security events</h2><ol class="timeline">{% for event in events %}<li class="tone-{{ event.tone }}"><time>{{ event.time }}</time><div><strong>{{ event.title }}</strong><p>{{ event.detail }}</p></div></li>{% endfor %}</ol></section>{% endif %}
+{% endblock %}

@@ -1,0 +1,53 @@
+{
+  "title": "Analytics",
+  "subtitle": "Real-time security analytics and insights",
+  "overview": {
+    "totalSessions": "Total Sessions",
+    "totalSessionsDesc": "All sessions in selected time range",
+    "activeSessions": "Active Sessions",
+    "activeSessionsDesc": "Currently active user sessions",
+    "avgRiskScore": "Average Risk Score",
+    "avgRiskScoreDesc": "Mean risk score across sessions",
+    "threatIntelHits": "Threat Intel Hits",
+    "threatIntelHitsDesc": "Threat intelligence matches detected"
+  },
+  "charts": {
+    "decisionTrends": "Decision Trends",
+    "decisionTrendsDesc": "Session decisions over time",
+    "riskDistribution": "Risk Distribution",
+    "riskDistributionDesc": "Distribution of session risk levels",
+    "topRisks": "Top Risk Users",
+    "topRisksDesc": "Users with highest risk scores",
+    "geoDistribution": "Geographic Distribution",
+    "geoDistributionDesc": "Sessions by country",
+    "deviceDistribution": "Device Distribution",
+    "deviceDistributionDesc": "Sessions by device type",
+    "threatIntelActivity": "Threat Intelligence",
+    "threatIntelActivityDesc": "Threat feed statistics",
+    "sessions": "Sessions",
+    "totalFeeds": "Total Feeds",
+    "activeFeeds": "Active Feeds",
+    "totalIndicators": "Total Indicators",
+    "matches24h": "Matches (24h)",
+    "topThreatTypes": "Top Threat Types"
+  },
+  "timeRanges": {
+    "1h": "Last Hour",
+    "6h": "Last 6 Hours",
+    "24h": "Last 24 Hours",
+    "7d": "Last 7 Days",
+    "30d": "Last 30 Days",
+    "90d": "Last 90 Days"
+  },
+  "decisions": {
+    "ALLOW": "Allow",
+    "STEP_UP": "Step Up",
+    "RESTRICT": "Restrict",
+    "REVOKE": "Revoke"
+  },
+  "riskLevels": {
+    "low": "Low Risk",
+    "medium": "Medium Risk",
+    "high": "High Risk"
+  }
+}

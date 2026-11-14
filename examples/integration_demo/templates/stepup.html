@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Verification required{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="eyebrow">HOST APPLICATION RESPONSE</div>
+  <h1 class="risk">Additional verification required</h1>
+  <p>SessionLock detected a context change. Verify with the authenticator enrolled for this local demo account to continue.</p>
+  <div class="row"><span>Drift score</span><strong>{{ '%.2f'|format(result.score) }}</strong></div>
+  <div class="row"><span>Observed changes</span><strong>{{ result.changes|join(', ') }}</strong></div>
+  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+  <form method="post" action="{{ url_for('verify_step_up') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field" for="code">6-digit authenticator code</label>
+    <input class="input" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus>
+    <button class="button" style="margin-top:14px" type="submit">Verify and continue</button>
+  </form>
+  <p class="muted">Codes rotate every 30 seconds. Five incorrect codes within five minutes temporarily lock verification.</p>
+  <form method="post" action="{{ url_for('logout') }}" style="margin-top:14px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button subtle" type="submit">Cancel and sign out</button></form>
+</section>
+{% if events %}<section class="card activity-card"><div class="eyebrow">SESSION ACTIVITY</div><h2>Recent security events</h2><ol class="timeline">{% for event in events %}<li class="tone-{{ event.tone }}"><time>{{ event.time }}</time><div><strong>{{ event.title }}</strong><p>{{ event.detail }}</p></div></li>{% endfor %}</ol></section>{% endif %}
+{% endblock %}

@@ -1,0 +1,173 @@
+{
+  "dashboard": {
+    "title": "SessionLock Enterprise - Security & Threat Intelligence",
+    "tags": ["sessionlock", "security", "threat-intel"],
+    "timezone": "utc",
+    "panels": [
+      {
+        "id": 1,
+        "title": "Threat Intel Feed Status",
+        "type": "table",
+        "gridPos": {"x": 0, "y": 0, "w": 12, "h": 6},
+        "targets": [
+          {
+            "expr": "sessionlock_threat_intel_feed_status",
+            "format": "table",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "title": "Indicator Matches (Last Hour)",
+        "type": "graph",
+        "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "rate(sessionlock_threat_intel_indicator_matches_total[5m])",
+            "legendFormat": "{{feed}} - {{indicator_type}}",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "title": "Top Threat Indicators",
+        "type": "table",
+        "gridPos": {"x": 0, "y": 6, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "topk(20, sessionlock_threat_intel_indicator_severity)",
+            "format": "table",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "title": "Geo-Based Risk",
+        "type": "geomap",
+        "gridPos": {"x": 12, "y": 8, "w": 12, "h": 10},
+        "targets": [
+          {
+            "expr": "sessionlock_session_risk_by_country",
+            "format": "table",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "mappings": [
+              {"type": "value", "options": {"low": {"color": "green"}}},
+              {"type": "value", "options": {"medium": {"color": "yellow"}}},
+              {"type": "value", "options": {"high": {"color": "red"}}}
+            ]
+          }
+        }
+      },
+      {
+        "id": 5,
+        "title": "Device Fingerprint Anomalies",
+        "type": "graph",
+        "gridPos": {"x": 0, "y": 14, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "rate(sessionlock_device_fingerprint_anomalies_total[5m])",
+            "legendFormat": "{{anomaly_type}}",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "title": "Device Trust Score Distribution",
+        "type": "heatmap",
+        "gridPos": {"x": 12, "y": 18, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "sessionlock_device_trust_score_bucket",
+            "legendFormat": "{{le}}",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 7,
+        "title": "WebAuthn Metrics",
+        "type": "graph",
+        "gridPos": {"x": 0, "y": 22, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "rate(sessionlock_webauthn_registrations_total[5m])",
+            "legendFormat": "Registrations",
+            "refId": "A"
+          },
+          {
+            "expr": "rate(sessionlock_webauthn_authentications_total[5m])",
+            "legendFormat": "Authentications",
+            "refId": "B"
+          },
+          {
+            "expr": "rate(sessionlock_webauthn_failures_total[5m])",
+            "legendFormat": "Failures",
+            "refId": "C"
+          }
+        ]
+      },
+      {
+        "id": 8,
+        "title": "Step-Up Auth Rate",
+        "type": "graph",
+        "gridPos": {"x": 12, "y": 22, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "rate(sessionlock_step_up_auth_initiated_total[5m])",
+            "legendFormat": "Initiated",
+            "refId": "A"
+          },
+          {
+            "expr": "rate(sessionlock_step_up_auth_completed_total[5m])",
+            "legendFormat": "Completed",
+            "refId": "B"
+          },
+          {
+            "expr": "rate(sessionlock_step_up_auth_failures_total[5m])",
+            "legendFormat": "Failed",
+            "refId": "C"
+          }
+        ]
+      },
+      {
+        "id": 9,
+        "title": "Session Revocations by Reason",
+        "type": "piechart",
+        "gridPos": {"x": 0, "y": 30, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "sum by (reason) (rate(sessionlock_sessions_revoked_total[1h]))",
+            "legendFormat": "{{reason}}",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 10,
+        "title": "Active Threat Campaigns",
+        "type": "table",
+        "gridPos": {"x": 12, "y": 30, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "sessionlock_threat_intel_active_campaigns",
+            "format": "table",
+            "refId": "A"
+          }
+        ]
+      }
+    ],
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "refresh": "30s"
+  }
+}
