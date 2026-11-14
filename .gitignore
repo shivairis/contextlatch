@@ -11,3 +11,5 @@ dist/
 *.sqlite3-wal
 *.sqlite3-shm
 .continue/
+.next/
+frontend/.next/
